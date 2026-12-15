@@ -3,11 +3,20 @@
  * des Topfs, die die App beim Abfragen bemerkt, und liegen in `localStorage` (höchstens 50, neueste zuerst).
  *
  * Aufbau: `diffEvents` ist rein (Vorher-Schnappschuss + neuer Zustand -> Ereignisse), der kleine Speicher
- * darunter hält Liste, „gelesen“-Stand und die Warteschlange für das Banner. Ein `notice`-Feld im State
- * (einmaliges Ereignis `{seq,kind}`) kennt der Vertrag docs/api.md v1.1 noch nicht und wird ignoriert.
+ * darunter hält Liste, „gelesen“-Stand und die Warteschlange für das Banner. Ausgewertet wird app-weit im
+ * `NotificationProvider` (hooks/monitoringTracker.ts), also auf jeder Seite.
+ *
+ * Zwei Quellen, eine Regel gegen Doppelte:
+ *  1. Das einmalige State-Feld `notice {seq,kind}` (docs/api.md v1.2, Admin-Ereignisse und `notify_test`):
+ *     `noticeEvent` macht daraus pro neuem `seq` genau EINE Mitteilung (Vergleich auf Ungleichheit zum
+ *     gemerkten `seq`, nur solange `notice` nicht `null` ist). Diese Quelle wird zuerst ausgewertet.
+ *  2. Zustandswechsel (`diffEvents`), z. B. echter Tank unter 30 %.
+ *  Dedupe: Jede Art gehört zu einer Gruppe (`EVENT_GROUP`). Ein abgeleitetes Ereignis wird verworfen, wenn in den
+ *  letzten 20 s schon ein Ereignis derselben Gruppe existiert (egal aus welcher Quelle); `notice`-Ereignisse
+ *  werden nie wegen der Ableitung verworfen, nur ein wiederholtes `seq` zeigt nichts erneut.
  */
 import { useSyncExternalStore } from 'react'
-import type { TopfState } from '../api/types'
+import type { Notice, TopfState } from '../api/types'
 import { healthStatus, isTankLow, type HealthStatus } from './health'
 import { LABELS } from './labels'
 import { formatPours } from './monitoringFormat'
@@ -27,6 +36,11 @@ export type EventKind =
   | 'watered'
   | 'light-on'
   | 'light-off'
+  /** nur aus `notice` */
+  | 'tank-empty'
+  | 'thirsty'
+  | 'sensor'
+  | 'test'
 
 export interface AppEvent {
   id: string
@@ -63,7 +77,7 @@ export function snapshotOf(state: TopfState, offline: boolean): Snapshot {
   }
 }
 
-interface DiffOptions {
+export interface DiffOptions {
   /** Schalter „Benachrichtigung erhalten (Topf auffüllen)“ auf der Tank-Seite */
   tankNotify: boolean
 }
@@ -72,6 +86,60 @@ let counter = 0
 function makeEvent(kind: EventKind, title: string, text: string, to: string, now: number, cta?: string): AppEvent {
   counter += 1
   return { id: `${now}-${counter}`, kind, title, text, at: now, to, cta }
+}
+
+/** Gruppe je Art für die Dedupe-Regel (siehe Kopfkommentar). */
+const EVENT_GROUP: Record<EventKind, string> = {
+  'tank-low': 'tank',
+  'tank-empty': 'tank',
+  'tank-ok': 'tank-ok',
+  critical: 'health',
+  stable: 'health',
+  thirsty: 'health',
+  offline: 'connection',
+  online: 'connection',
+  watered: 'watered',
+  'light-on': 'light',
+  'light-off': 'light',
+  sensor: 'sensor',
+  test: 'test',
+}
+
+/**
+ * Mitteilung zu einem `notice` aus dem State (Art = Preset-Name des Admin-Ereignisses).
+ * Unbekannte Arten ergeben `null` (ältere App, neue Firmware).
+ */
+export function noticeEvent(notice: Notice, state: TopfState, now: number, options: DiffOptions): AppEvent | null {
+  switch (notice.kind) {
+    case 'tank_warning':
+    case 'tank_empty': {
+      if (!options.tankNotify) return null
+      const n = pouringsLeft(state)
+      const empty = notice.kind === 'tank_empty' || n === 0
+      return makeEvent(
+        empty ? 'tank-empty' : 'tank-low',
+        empty ? 'Tank leer' : LABELS.tank.low,
+        empty ? 'Der Tank ist leer' : `Noch ${formatPours(n)}`,
+        '/monitoring/tank',
+        now,
+        'Jetzt auffüllen?',
+      )
+    }
+    case 'thirsty':
+      return makeEvent('thirsty', 'Pflanze durstig', `Bodenfeuchte bei ${Math.round(state.moisturePct)} %`, '/monitoring/humidity', now)
+    case 'critical':
+      return makeEvent('critical', 'Pflanze kritisch', `Healthbar bei ${Math.round(state.health)} %`, '/monitoring/healthbar', now)
+    case 'stable':
+      return makeEvent('stable', 'Pflanze wieder stabil', `Healthbar bei ${Math.round(state.health)} %`, '/monitoring/healthbar', now)
+    case 'watered':
+      return makeEvent('watered', 'Pflanze gegossen', 'Bodenfeuchte wieder im Idealbereich', '/regulation/watering', now)
+    case 'sensor_offline':
+      return makeEvent('sensor', 'Bodensensor offline', 'Der Sensor liefert keine Werte', '/monitoring/humidity', now)
+    case 'notify_test':
+      return makeEvent('test', 'Test-Mitteilung', 'Mitteilungen funktionieren', '/monitoring/notifications', now)
+    default:
+      return null
+  }
 }
 
 /**
@@ -186,17 +254,39 @@ export function setTankNotify(on: boolean): void {
   writeJson(STORAGE_KEYS.notifyTank, on)
 }
 
-/** Neuen Zustand verarbeiten: Ereignisse erzeugen, speichern und fürs Banner vormerken. */
-export function processState(state: TopfState, offline: boolean, now: number = Date.now()): void {
-  const result = diffEvents(snapshot, state, offline, now, { tankNotify: isTankNotifyOn() })
-  snapshot = result.snapshot
-  writeJson(STORAGE_KEYS.eventsSnapshot, snapshot)
-  const fresh = result.events.filter((e) => !events.some((old) => old.kind === e.kind && now - old.at < DEDUPE_MS))
+/** Zuletzt gezeigtes `notice.seq` (`null` = noch keines). Vergleich nur auf Ungleichheit (seq beginnt nach Neustart wieder bei 1). */
+let lastNoticeSeq: number | null = readJson<number | null>(STORAGE_KEYS.noticeSeq, null)
+
+function addEvents(fresh: AppEvent[]): void {
   if (fresh.length === 0) return
   events = [...fresh.slice().reverse(), ...events].slice(0, MAX_EVENTS)
   bannerQueue = [...bannerQueue, ...fresh]
   writeJson(STORAGE_KEYS.events, events)
   emit()
+}
+
+/**
+ * Neuen Zustand verarbeiten: erst `notice` (genau eine Mitteilung je neuem `seq`), dann die aus Zustandswechseln
+ * abgeleiteten Ereignisse (ohne die, deren Gruppe schon in den letzten 20 s gemeldet wurde), speichern, Banner vormerken.
+ */
+export function processState(state: TopfState, offline: boolean, now: number = Date.now()): void {
+  const options: DiffOptions = { tankNotify: isTankNotifyOn() }
+
+  // Während der Topf offline ist, ist `state` nur der alte Stand: ein altes notice nicht (erneut) zeigen.
+  if (!offline && state.notice && state.notice.seq !== lastNoticeSeq) {
+    lastNoticeSeq = state.notice.seq
+    writeJson(STORAGE_KEYS.noticeSeq, lastNoticeSeq)
+    const fromNotice = noticeEvent(state.notice, state, now, options)
+    if (fromNotice) addEvents([fromNotice])
+  }
+
+  const result = diffEvents(snapshot, state, offline, now, options)
+  snapshot = result.snapshot
+  writeJson(STORAGE_KEYS.eventsSnapshot, snapshot)
+  const fresh = result.events.filter(
+    (e) => !events.some((old) => EVENT_GROUP[old.kind] === EVENT_GROUP[e.kind] && now - old.at < DEDUPE_MS),
+  )
+  addEvents(fresh)
 }
 
 /** Alle Mitteilungen als gelesen markieren (Glocken-Punkt verschwindet). */

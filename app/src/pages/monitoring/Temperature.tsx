@@ -1,4 +1,4 @@
-import MonitoringShell from '../../components/monitoring/MonitoringShell'
+import AppShell from '../../components/layout/AppShell'
 import TubeGauge from '../../components/monitoring/TubeGauge'
 import WideButton from '../../components/monitoring/WideButton'
 import Chip from '../../components/ui/Chip'
@@ -18,7 +18,7 @@ export default function Temperature() {
   const range = TEMP_SCALE.max - TEMP_SCALE.min
 
   return (
-    <MonitoringShell back tone="card" title={LABELS.temperature.titleBroken}>
+    <AppShell back tone="card" title={LABELS.temperature.titleBroken}>
       <div className="relative mt-[16px] h-[458px]">
         <TubeGauge
           className="absolute top-0 left-[145px] h-[458px] w-[105px]"
@@ -72,6 +72,6 @@ export default function Temperature() {
       <div className="mt-[14px] px-[26px]">
         <WideButton to="/regulation/temperature">{LABELS.temperature.controlButton}</WideButton>
       </div>
-    </MonitoringShell>
+    </AppShell>
   )
 }

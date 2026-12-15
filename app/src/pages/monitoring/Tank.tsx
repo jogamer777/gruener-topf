@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import MonitoringShell from '../../components/monitoring/MonitoringShell'
+import AppShell from '../../components/layout/AppShell'
 import TubeGauge from '../../components/monitoring/TubeGauge'
 import WideButton from '../../components/monitoring/WideButton'
 import Chip from '../../components/ui/Chip'
@@ -41,7 +41,7 @@ export default function Tank() {
   const labelInside = pct >= 9
 
   return (
-    <MonitoringShell back tone="card" title={LABELS.tank.title.replace(' ', '\n')}>
+    <AppShell back tone="card" title={LABELS.tank.title.replace(' ', '\n')}>
       <div className="h-[65px] px-[27px] pt-[7px]">{low && <Chip tone="danger">{LABELS.tank.low}</Chip>}</div>
 
       <div className="relative h-[434px]">
@@ -124,6 +124,6 @@ export default function Tank() {
           }}
         />
       </div>
-    </MonitoringShell>
+    </AppShell>
   )
 }

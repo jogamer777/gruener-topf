@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Check, Droplet, Sprout, Sun, TriangleAlert, WifiOff, type LucideIcon } from 'lucide-react'
+import { Bell, Check, Droplet, Sprout, Sun, TriangleAlert, WifiOff, type LucideIcon } from 'lucide-react'
 import type { AppEvent, EventKind } from '../../lib/events'
 
 /** Icon-Kreis je Ereignisart: Farbe bei 22 % Deckkraft (Spec 4.4), Icon in der vollen Farbe. */
@@ -13,6 +13,10 @@ const KIND_STYLE: Record<EventKind, { Icon: LucideIcon; color: string }> = {
   watered: { Icon: Droplet, color: 'var(--humidity)' },
   'light-on': { Icon: Sun, color: '#F5C850' },
   'light-off': { Icon: Sun, color: '#F5C850' },
+  'tank-empty': { Icon: Droplet, color: 'var(--coral)' },
+  thirsty: { Icon: Droplet, color: 'var(--coral)' },
+  sensor: { Icon: WifiOff, color: 'var(--coral)' },
+  test: { Icon: Bell, color: 'var(--secondary)' },
 }
 
 export function EventIcon({ kind, size = 40 }: { kind: EventKind; size?: number }) {

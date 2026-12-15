@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import MonitoringShell from '../../components/monitoring/MonitoringShell'
+import AppShell from '../../components/layout/AppShell'
 import NotificationItem from '../../components/monitoring/NotificationItem'
 import { useNow } from '../../hooks/monitoringNow'
 import { markAllRead, useEvents, type AppEvent } from '../../lib/events'
@@ -32,7 +32,7 @@ export default function Notifications() {
   const groups: Group[] = ['Heute', 'Gestern', 'Früher']
 
   return (
-    <MonitoringShell back tone="card" title="Mitteilungen" titleSize="inter">
+    <AppShell back tone="card" title="Mitteilungen" titleSize="inter">
       <div className="mt-[10px] px-[17px]">
         {events.length === 0 ? (
           <p className="m-0 mt-8 px-[10px] text-[15px] leading-5 font-medium text-primary">
@@ -55,6 +55,6 @@ export default function Notifications() {
           })
         )}
       </div>
-    </MonitoringShell>
+    </AppShell>
   )
 }

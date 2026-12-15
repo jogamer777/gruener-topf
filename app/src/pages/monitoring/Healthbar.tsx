@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import FactorRow from '../../components/monitoring/FactorRow'
 import HealthHistory from '../../components/monitoring/HealthHistory'
-import MonitoringShell from '../../components/monitoring/MonitoringShell'
+import AppShell from '../../components/layout/AppShell'
 import RingGauge from '../../components/monitoring/RingGauge'
 import TipCard from '../../components/monitoring/TipCard'
 import Chip from '../../components/ui/Chip'
@@ -55,7 +55,7 @@ export default function Healthbar() {
   const reveal = phase === 2
 
   return (
-    <MonitoringShell back tone="card" title={LABELS.health.title}>
+    <AppShell back tone="card" title={LABELS.health.title}>
       <p className="m-0 mt-4 px-[27px] text-[18px] leading-[22px] font-bold text-primary">{subtitle}</p>
 
       <div className="mx-auto mt-[65px] w-[min(339px,84.3%)]">
@@ -112,6 +112,6 @@ export default function Healthbar() {
           </div>
         )}
       </div>
-    </MonitoringShell>
+    </AppShell>
   )
 }

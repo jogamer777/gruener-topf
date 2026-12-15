@@ -4,6 +4,7 @@ export const STORAGE_KEYS = {
   events: 'gt.events',
   eventsSnapshot: 'gt.events.snapshot',
   eventsReadAt: 'gt.events.readAt',
+  noticeSeq: 'gt.notice.seq',
   notifyTank: 'gt.notify.tank',
   healthDays: 'gt.health.days',
   moistureLog: 'gt.moisture.log',

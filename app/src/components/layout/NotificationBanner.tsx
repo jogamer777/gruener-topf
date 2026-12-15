@@ -5,11 +5,14 @@ import { BANNER_VISIBLE_MS, dismissBanner, useBannerEvent } from '../../lib/even
 import { LABELS } from '../../lib/labels'
 import { cn } from '../../lib/cn'
 
+/** Banner, die nach so langer Zeit (ms) noch in der Warteschlange stehen (z. B. aus dem Onboarding), werden verworfen. */
+const STALE_MS = 15_000
+
 /** Dauer des Hinausgleitens in ms (Spec 3.3: 0,35 s), danach wird das Banner abgeräumt. */
 const LEAVE_MS = 350
 
 /**
- * Banner für neue Mitteilungen (Spec 2.6 / 3.3): gleitet von oben herein (0,55 s), bleibt 5 s stehen, gleitet
+ * Banner für neue Mitteilungen (Spec 2.6 / 3.3), app-weit über `NotificationProvider`: gleitet von oben herein (0,55 s), bleibt 5 s stehen, gleitet
  * wieder hinaus (0,35 s). Antippen öffnet das Ziel der Mitteilung. Eine Warteschlange zeigt mehrere nacheinander.
  */
 export default function NotificationBanner() {
@@ -20,6 +23,10 @@ export default function NotificationBanner() {
 
   useEffect(() => {
     if (!id) return
+    if (Date.now() - event.at > STALE_MS) {
+      dismissBanner()
+      return
+    }
     // Ein Frame später einblenden, damit der Übergang von „oben, außerhalb“ startet
     const enter = requestAnimationFrame(() => setShown(true))
     const leave = setTimeout(() => setShown(false), BANNER_VISIBLE_MS)
@@ -30,7 +37,7 @@ export default function NotificationBanner() {
       clearTimeout(remove)
       setShown(false)
     }
-  }, [id])
+  }, [id, event])
 
   if (!event) return null
 
