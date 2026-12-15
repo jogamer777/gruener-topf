@@ -28,12 +28,12 @@ Legende: `[ ]` offen · `[~]` in Arbeit (Agent nennen) · `[x]` fertig
   - [ ] E1 `/monitoring/light` Lichtzyklus (`259:945`)
   - [ ] E1 `/monitoring/temperature` und `/monitoring/humidity` (Lite: Gerätetemperatur „Demo“, Bodenfeuchte) (`259:1499`, `2017:608`)
   - [ ] E1 `/monitoring/notifications` + Push-Banner (`2019:631`, `2019:826`–`2019:1044`)
-- [ ] **E2 Frontend Regulation:** Slider/Detail mit POST an `/api/settings`
-  - [ ] E2 Komponenten: `Regler`, `MiniRegler`, `ModeSwitch` (`components/regulation/`)
-  - [ ] E2 `/regulation` Übersicht mit Mini-Reglern, Heute-Karte, Bewässerungs-Karte (`259:715`)
-  - [ ] E2 Detailseiten `/regulation/rimlight|moisture|temperature` Manuell/Automatik (`259:325`–`259:807`)
-  - [ ] E2 `/regulation/watering` Ruhe/Läuft/Fertig (`2016:541`, `2016:610`, `2016:679`)
-  - [ ] E2 `/demo` Einstellungen (Demo) (`2008:362`)
+- [x] **E2 Frontend Regulation:** Slider/Detail mit POST an `/api/settings`
+  - [x] E2 Komponenten: `Regler`, `MiniRegler`, `ModeSwitch` (`components/regulation/`)
+  - [x] E2 `/regulation` Übersicht mit Mini-Reglern, Heute-Karte, Bewässerungs-Karte (`259:715`)
+  - [x] E2 Detailseiten `/regulation/rimlight|moisture|temperature` Manuell/Automatik (`259:325`–`259:807`)
+  - [x] E2 `/regulation/watering` Ruhe/Läuft/Fertig (`2016:541`, `2016:610`, `2016:679`)
+  - [x] E2 `/demo` Einstellungen (Demo) (`2008:362`)
 - [ ] **E3 Frontend Onboarding:** Verbindungs- und Wasserschritt echt anbinden, fehlende Screens aus Figma
   - [x] E3 Fundament zuerst: durch Fundament E0 erledigt (siehe oben)
   - [ ] E3 Onboarding `/onboarding/*`: Start, Verbinden (WLAN statt Bluetooth), Pflanze, Bestätigung, Wasser, Fertig (`259:4`–`259:69`, `261:330`–`261:415`)
