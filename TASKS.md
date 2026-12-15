@@ -5,8 +5,8 @@ Legende: `[ ]` offen · `[~]` in Arbeit (Agent nennen) · `[x]` fertig
 ## Phase 0 – Supervisor
 - [x] ZIP in `app/` übernommen, Git-Repo initialisiert
 - [x] AGENTS.md, TASKS.md, HANDOVER.md, README.md, .gitignore
-- [ ] GitHub-Repo `gruener-topf` (privat) angelegt, erster Push
-- [ ] Figma-Connector angemeldet
+- [x] GitHub-Repo `gruener-topf` (privat) angelegt, erster Push
+- [x] Figma-Connector angemeldet (fileKey fI7bHVW920mVlGl7Mq4WWr, Seite 259:2)
 
 ## Phase 1 – parallel (unabhängig voneinander)
 - [ ] **A Design-Analyst:** Figma lesen → `docs/design-spec.md` (Tokens, Screens, Komponenten, Abstände), Lückenliste gegenüber `app/`
