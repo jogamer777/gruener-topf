@@ -142,6 +142,8 @@ class MockTopf {
     ledMaxMa: DEFAULT_CONFIG.ledMaxMa,
   }
   private display = { ...DEFAULT_DISPLAY }
+  /** v1.3: Admin-Freigabe der Pumpe, nicht gespeichert – nach jedem Start aus (wie die Firmware) */
+  private pumpEnabled = false
   // v1.3: nach dem Start zufällig (wie die Firmware), damit Handys mit gemerktem seq nichts verschlucken
   private noticeSeq = Math.floor(Math.random() * 1_000_000)
   private flashUntil = 0
@@ -340,6 +342,7 @@ class MockTopf {
       tempSource: 'chip' as const,
       health,
       pumpOn: this.pumpOn,
+      pumpEnabled: this.pumpEnabled,
       pumpRemainingS: this.pumpOn ? Math.ceil((this.pumpUntil - now) / 1000) : 0,
       waterLockS: this.lockS,
       lastWateredAgoMin: last ? Math.max(0, Math.floor((now - last.endAt) / 60_000)) : null,
@@ -373,7 +376,7 @@ class MockTopf {
         localMinutes: r.localMinutes,
       },
       sim: { active: this.simActive, fields: this.simFields, ...this.sim },
-      config: { ...this.cfg, waterThresholdPct: this.settings.moisture.value, ...this.display },
+      config: { ...this.cfg, waterThresholdPct: this.settings.moisture.value, ...this.display, pumpEnabled: this.pumpEnabled },
       autoWaterBlocked: this.simActive,
       ring: this.ringMode(),
     }
@@ -503,6 +506,11 @@ class MockTopf {
       if (typeof v !== 'boolean') return `„${key}“ muss true oder false sein`
       nextDisplay[key] = v
     }
+    let nextPump = this.pumpEnabled
+    if (body.pumpEnabled !== undefined) {
+      if (typeof body.pumpEnabled !== 'boolean') return '„pumpEnabled“ muss true oder false sein'
+      nextPump = body.pumpEnabled
+    }
     const next = { ...this.cfg, waterThresholdPct: this.settings.moisture.value }
     for (const key of Object.keys(CONFIG_LIMITS) as (keyof Config)[]) {
       const v = body[key]
@@ -518,6 +526,8 @@ class MockTopf {
     const { waterThresholdPct, ...cal } = next
     this.cfg = cal
     this.display = nextDisplay
+    this.pumpEnabled = nextPump
+    if (!nextPump) this.stopWater()   // Ausschalten stoppt eine laufende Pumpe sofort
     this.settings.moisture.value = waterThresholdPct
     return null
   }
@@ -542,6 +552,8 @@ class MockTopf {
       this.settings = structuredClone(DEFAULT_SETTINGS)
       this.light = { ...DEFAULT_LIGHT }
       this.display = { ...DEFAULT_DISPLAY }
+      this.pumpEnabled = false
+      this.stopWater()
     }
     return null
   }
@@ -597,6 +609,8 @@ class MockTopf {
     } else if (!isObject(body)) {
       return { status: 400, json: { ok: false, error: 'Body muss ein JSON-Objekt sein' } }
     }
+    // v1.3: ohne Admin-Freigabe gießt der Topf nie (Firmware: PUMP_DISABLED)
+    if (!this.pumpEnabled) return { status: 403, json: { ok: false, error: 'Pumpe ist ausgeschaltet (Admin-Modus)' } }
     this.step()
     if (this.pumpOn) return { status: 200, json: { ok: true, pumpOn: true } }   // keine Verlängerung
     if (this.tankMl <= 0 || this.effTankMl <= 0) return { status: 409, json: { ok: false, error: 'Tank ist leer' } }

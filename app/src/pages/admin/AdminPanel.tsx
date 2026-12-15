@@ -118,6 +118,7 @@ export default function AdminPanel() {
   const appOffline = admin?.sim.appOffline ?? false
   const hintHidden = admin?.config.demoHint === false
   const ringPulse = admin?.config.ringIdlePulse !== false
+  const pumpEnabled = admin?.config.pumpEnabled === true
   const ring = admin?.ring ? RING_TEXT[admin.ring] : null
   const expiresMin = admin ? Math.max(1, Math.ceil(admin.expiresInS / 60)) : null
 
@@ -278,7 +279,7 @@ export default function AdminPanel() {
         </AdminSection>
 
         {/* Geräteaktionen */}
-        <AdminSection title="Topf" hint="Gießen und Lichtplan laufen über die normalen Seiten, mit allen Grenzen (10 s, Pause, Budget).">
+        <AdminSection title="Topf" hint="Gießen und Lichtplan laufen über die normalen Seiten, mit allen Grenzen (10 s, Pause, Budget). Gießen geht nur mit „Pumpe freigeben“.">
           {ring && (
             <p className="m-0 mb-3 flex items-center gap-[10px] text-[15px] font-medium text-ink" role="status">
               <span aria-hidden="true" className="size-4 shrink-0 rounded-full" style={{ background: ring.color }} />
@@ -288,7 +289,17 @@ export default function AdminPanel() {
               </span>
             </p>
           )}
-          <div className="mb-[14px]">
+          <div className="mb-[14px] flex flex-col gap-3">
+            <SettingRow
+              size="md"
+              title="Pumpe freigeben"
+              subtitle="Standard aus, nach jedem Neustart wieder aus. Gilt für App, Taster und Automatik. Aus stoppt sofort"
+              checked={pumpEnabled}
+              disabled={!ready}
+              onChange={(on) =>
+                void act(on ? 'Pumpe freigegeben' : 'Pumpe ausgeschaltet', () => adm.config({ pumpEnabled: on }))
+              }
+            />
             <SettingRow
               size="md"
               title="Ring pulsiert bei „alles gut“"

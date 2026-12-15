@@ -30,6 +30,7 @@
 - **Ab v1.3 liegen alle Vorführ-Schalter am Topf und gelten für alle Handys im Hotspot** (vorher nur auf dem Admin-Handy, was beim Vorführen mit zweitem Handy nichts brachte):
   - **„Demo-Hinweis ausblenden“** (Statuskarte) → `config.demoHint` (Preferences, übersteht den Neustart, „Werkseinstellung“ schaltet ihn wieder an). Die App liest `sim.hint` aus `GET /api/state`. Die Statuskarte nennt die Simulation trotzdem, die Automatik gießt weiterhin nicht.
   - **„App offline zeigen“** (Ereignisse) → Sim-Feld `appOffline` (nur RAM, „Alles echt“ räumt es ab). `DeviceStateProvider` meldet dann offline, das Polling läuft weiter; das Admin-Panel bleibt bedienbar.
+  - **„Pumpe freigeben“** (Topf) → `config.pumpEnabled`, **Standard aus und nicht gespeichert**: nach jedem Neustart wieder aus. Ohne Freigabe gießen weder App (`403`) noch Taster noch Automatik; die App sperrt „Jetzt gießen“ und zeigt „Pumpe ausgeschaltet“. Ausschalten stoppt eine laufende Pumpe sofort.
   - **„Ring pulsiert bei ‚alles gut‘“** (Topf) → `config.ringIdlePulse`. Aus = Ring leuchtet im Zustand „alles gut“ ruhig grün; Warnfarben pulsieren immer.
 - Nur auf dem eigenen Handy wirkt weiter **„Einrichtung neu starten“** (Onboarding-Flag im `localStorage`). Auf einem Vorführ-Handy: Regulation → Zahnrad → „Einrichtung von vorne“.
 - Code: `pages/admin/{AdminLogin,AdminPanel}.tsx`, `components/admin/*`, `api/useAdmin.ts` (Aktionen liefern `{ ok, error }`).

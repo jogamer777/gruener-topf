@@ -81,6 +81,16 @@ check('sensor_offline -> moistureValid false, moisturePct bleibt Zahl', s.moistu
 r = await call('/api/admin/event', { method: 'POST', token: t, body: { name: 'gibtsnicht' } })
 check('Unbekanntes Preset -> 400', r.status === 400)
 
+// --- v1.3: Pumpe standardmäßig aus ---
+s = (await call('/api/state')).data
+check('Pumpe nach Werkseinstellung aus (pumpEnabled false)', s.pumpEnabled === false)
+r = await call('/api/water', { method: 'POST', body: {} })
+check('Gießen ohne Freigabe -> 403', r.status === 403 && /ausgeschaltet/.test(r.data.error), JSON.stringify(r.data))
+r = await call('/api/admin/config', { method: 'POST', token: t, body: { pumpEnabled: 'ja' } })
+check('pumpEnabled falscher Typ -> 400', r.status === 400)
+r = await call('/api/admin/config', { method: 'POST', token: t, body: { pumpEnabled: true } })
+check('Pumpe freigeben', r.status === 200 && r.data.config.pumpEnabled === true && (await call('/api/state')).data.pumpEnabled === true)
+
 // --- Grenzen unter Simulation ---
 await call('/api/admin/reset', { method: 'POST', token: t, body: { scope: 'sim' } })
 await call('/api/admin/event', { method: 'POST', token: t, body: { name: 'tank_empty' } })
@@ -109,6 +119,12 @@ check('Zweites Gießen während Pumpe läuft verlängert nicht', before > 0 && a
 await call('/api/water/stop', { method: 'POST' })
 r = await call('/api/water', { method: 'POST', body: {} })
 check('Gießen direkt nach Stopp -> 429 (Mindestpause)', r.status === 429 && r.data.retryAfterS > 0, `${r.status} ${JSON.stringify(r.data)}`)
+await sleep(5200)
+r = await call('/api/water', { method: 'POST', body: {} })
+const lief = r.status === 200 && (await call('/api/state')).data.pumpOn
+r = await call('/api/admin/config', { method: 'POST', token: t, body: { pumpEnabled: false } })
+s = (await call('/api/state')).data
+check('Pumpe ausschalten stoppt eine laufende Pumpe sofort', lief && s.pumpOn === false && s.pumpEnabled === false, JSON.stringify({ lief, pumpOn: s.pumpOn }))
 
 // --- Kalibrierung ---
 r = await call('/api/admin/config', { method: 'POST', token: t, body: { moistureDryRaw: 1500, moistureWetRaw: 1400 } })
@@ -133,7 +149,7 @@ r = await call('/api/admin/config', { method: 'POST', token: t, body: { demoHint
 s = (await call('/api/state')).data
 check('demoHint aus -> sim.hint false für alle Handys', r.status === 200 && s.sim.hint === false)
 r = await call('/api/admin/reset', { method: 'POST', token: t, body: { scope: 'config' } })
-check('Reset config -> Schalter wieder an', r.data.config.ringIdlePulse === true && r.data.config.demoHint === true)
+check('Reset config -> Schalter wieder an, Pumpe aus', r.data.config.ringIdlePulse === true && r.data.config.demoHint === true && r.data.config.pumpEnabled === false)
 r = await call('/api/admin/sim', { method: 'POST', token: t, body: { appOffline: true } })
 s = (await call('/api/state')).data
 check('appOffline -> sim.fields, active, Automatik gesperrt', s.sim.active && s.sim.fields.includes('appOffline') && r.data.sim.appOffline === true && r.data.autoWaterBlocked === true, JSON.stringify(s.sim))

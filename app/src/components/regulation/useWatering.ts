@@ -10,9 +10,10 @@ const MESSAGE_MS = 5000
 
 export type WateringPhase = 'idle' | 'running' | 'done'
 
-/** Fehlertext für die Anzeige (Statuscodes laut docs/api.md: 409 Tank leer, 429 Pause/Budget). */
+/** Fehlertext für die Anzeige (Statuscodes laut docs/api.md: 403 Pumpe aus, 409 Tank leer, 429 Pause/Budget). */
 function friendlyMessage(e: unknown): string {
   if (e instanceof ApiRequestError) {
+    if (e.status === 403) return 'Pumpe ist ausgeschaltet. Im Admin-Modus einschalten.'
     if (e.status === 409) return 'Tank ist leer. Bitte Wasser auffüllen.'
     if (e.status === 429) return 'Bitte kurz warten, der Topf gießt gleich wieder.'
     if (e.status === 0) return 'Topf nicht erreichbar.'
@@ -70,7 +71,9 @@ export function useWatering() {
   const lockS = pumpOn ? 0 : (state?.waterLockS ?? 0)
   const tankEmpty = state !== null && state.tankMl < TANK_EMPTY_ML
   const progress = totalS > 0 ? 1 - remainingS / totalS : 0
-  const canStart = state !== null && !offline && !busy && !pumpOn && lockS === 0 && !tankEmpty
+  // v1.3: Vorführgerät – ohne Admin-Freigabe gießt der Topf nie (fehlt das Feld, ältere Firmware: freigegeben)
+  const pumpDisabled = state?.pumpEnabled === false
+  const canStart = state !== null && !offline && !busy && !pumpOn && lockS === 0 && !tankEmpty && !pumpDisabled
 
   /** Startet eine Portion. `true`, wenn der Topf zugesagt hat. */
   const start = useCallback(async (): Promise<boolean> => {
@@ -101,5 +104,5 @@ export function useWatering() {
     }
   }, [refresh])
 
-  return { state, offline, phase, progress, remainingS, lockS, tankEmpty, canStart, busy, message, start, stop }
+  return { state, offline, phase, progress, remainingS, lockS, tankEmpty, pumpDisabled, canStart, busy, message, start, stop }
 }

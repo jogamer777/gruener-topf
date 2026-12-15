@@ -37,6 +37,7 @@ static unsigned long messungLetzterSample = 0;
 
 // Pumpe
 static bool pumpeAn = false;
+static bool pumpeFreigegeben = false;   // v1.3: Admin-Freigabe, NICHT gespeichert – nach jedem Neustart aus
 static unsigned long pumpeStart = 0, pumpeDauer = 0;
 static volatile bool pumpeFailsafe = false;   // vom esp_timer gesetzt
 static esp_timer_handle_t failsafeTimer = nullptr;
@@ -169,6 +170,7 @@ unsigned long hwWaterLockS() {
 }
 
 PumpResult hwPumpStart(unsigned long ms, WaterSource quelle, unsigned long *effectiveMs) {
+  if (!pumpeFreigegeben) return PUMP_DISABLED;   // gilt für App, Taster und Automatik
   if (pumpeAn) return PUMP_RUNNING;          // nie verlängern: sonst ließe sich die Pumpe mit vielen Aufrufen dauerlaufen
   // Trockenlauf vermeiden: es zählt der kleinere von echtem und simuliertem Tank (ein simulierter Tank kann das Gießen
   // nur zusätzlich sperren, nie freigeben)
@@ -199,6 +201,13 @@ PumpResult hwPumpStart(unsigned long ms, WaterSource quelle, unsigned long *effe
 }
 
 void hwPumpStop() { pumpeBeenden(); }
+
+bool hwPumpEnabled() { return pumpeFreigegeben; }
+void hwSetPumpEnabled(bool an) {
+  pumpeFreigegeben = an;
+  if (!an && pumpeAn) pumpeBeenden();
+  Serial.printf("Admin: Pumpe %s\n", an ? "freigegeben" : "ausgeschaltet");
+}
 bool hwPumpOn() { return pumpeAn; }
 
 int hwPumpRemainingS() {
@@ -378,6 +387,7 @@ bool hwApplyCalibration(const sim::CalPatch &p) {
 }
 
 void hwResetConfig() {
+  hwSetPumpEnabled(false);   // v1.3: Werkseinstellung = Pumpe aus
   cal = { SENSOR_TROCKEN, SENSOR_NASS, ML_PER_SECOND, sim::LED_MA_HARD_MAX, GIESSEN_UNTER };
   speichereKalibrierung();
   FastLED.setMaxPowerInVoltsAndMilliamps(5, cal.ledMaxMa);
@@ -521,6 +531,7 @@ static void tasterUpdate() {
 // Sicherheitsregel: Im Sim-Modus gießt die Automatik NIE (logic::autoWaterAllowed), und sie entscheidet nur nach den
 // ECHTEN Werten (feuchte, tankMl), nie nach simulierten.
 static void automatikUpdate() {
+  if (!pumpeFreigegeben) return;   // v1.3: ohne Admin-Freigabe gießt auch die Automatik nie
   bool pauseVorbei = !schonGegossen || millis() - letztesGiessen > PAUSE_MS;
   if (logic::autoWaterAllowed(simState.active(), settings.moisture.autoMode, pumpeAn, feuchte, settings.moisture.value,
                               pauseVorbei, millis(), tankMl, PORTION_ML)) {

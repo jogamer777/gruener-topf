@@ -21,7 +21,7 @@ struct LightPlan {
   int toMin;     // 0–1439
 };
 
-enum PumpResult { PUMP_OK, PUMP_TANK_EMPTY, PUMP_RUNNING, PUMP_LOCKED };
+enum PumpResult { PUMP_OK, PUMP_TANK_EMPTY, PUMP_RUNNING, PUMP_LOCKED, PUMP_DISABLED };   // DISABLED: v1.3, Admin-Freigabe fehlt
 enum WaterSource { SRC_APP, SRC_BUTTON, SRC_AUTO };
 
 struct WateringEntry {
@@ -59,6 +59,9 @@ PumpResult hwPumpStart(unsigned long ms, WaterSource source, unsigned long *effe
 unsigned long hwPortionMs();          // Laufzeit einer Portion (PORTION_ML / Förderleistung), höchstens MAX_PUMPZEIT_MS
 float hwMlPerSecond();                // Förderleistung (Kalibrierung, Standard ML_PER_SECOND)
 void hwPumpStop();
+// v1.3: Pumpe freigegeben? Nach jedem Neustart false (nicht gespeichert). false stoppt eine laufende Pumpe sofort.
+bool hwPumpEnabled();
+void hwSetPumpEnabled(bool an);
 bool hwPumpOn();
 int hwPumpRemainingS();               // aufgerundet, 0 wenn aus
 unsigned long hwWaterLockS();         // Sekunden bis wieder gegossen werden darf (0 = jetzt)

@@ -68,6 +68,8 @@ export interface TopfState {
   tempSource: 'chip' | 'none'
   health: number
   pumpOn: boolean
+  /** (v1.3) Pumpe im Admin-Modus freigegeben; nach jedem Neustart `false`. Fehlt (ältere Firmware) = freigegeben. */
+  pumpEnabled?: boolean
   /** Restlaufzeit der Pumpe in s (0 = aus). */
   pumpRemainingS: number
   /** Sekunden bis wieder gegossen werden darf (Mindestpause/Budget), 0 = jetzt möglich. */
@@ -153,6 +155,8 @@ export interface AdminDisplay {
   ringIdlePulse: boolean
   /** Apps zeigen „Demo-Modus aktiv“ (gilt für alle Handys). */
   demoHint: boolean
+  /** Pumpe freigegeben (App, Taster, Automatik). Nicht gespeichert: nach jedem Neustart `false`. */
+  pumpEnabled: boolean
 }
 
 export type AdminConfigPatch = Partial<AdminConfig & AdminDisplay>

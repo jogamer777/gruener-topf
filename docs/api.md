@@ -77,6 +77,7 @@ Alle Werte in `GET /api/state` sind die **wirksamen** Werte: Ist im Admin-Modus 
 | `tempSource` | `"chip"` oder `"none"` | Der Lite hat keinen Temperatursensor: `"chip"` = Chip-Temperatur (nur grober Näherungswert), `"none"` = kein Wert (`tempC` dann `null`) |
 | `health` | int 0–100 | Pflanzen-Gesundheit, von der Firmware aus Feuchte und Tank abgeleitet |
 | `pumpOn` | bool | Pumpe läuft gerade |
+| `pumpEnabled` | bool | *(v1.3)* Pumpe im Admin-Modus freigegeben. **Nach jedem Neustart `false`** (Vorführgerät: gießt nie ungewollt). Bei `false` gießen weder App noch Taster noch Automatik; die App sperrt „Jetzt gießen“ und zeigt „Pumpe ausgeschaltet“. Fehlt das Feld (ältere Firmware), gilt `true` |
 | `pumpRemainingS` | int | *(v1.1)* Restlaufzeit der Pumpe in Sekunden (aufgerundet, 0 wenn sie aus ist), für den Fortschritt „Pumpe läuft …“ |
 | `waterLockS` | int | *(v1.1)* Sekunden, bis wieder gegossen werden darf (Mindestpause und Gießbudget, siehe `POST /api/water`); 0 = jetzt möglich |
 | `lastWateredAgoMin` | int oder `null` | *(v1.1)* Minuten seit dem letzten Gießen (Pumpenende, egal ob App, Taster oder Automatik). `null` = seit dem Einschalten noch nicht gegossen (der Wert überlebt keinen Neustart, siehe unten) |
@@ -195,6 +196,7 @@ Body (v1.1 **optional**): `{}`, leer, oder `{ "seconds": 3 }`.
 - In jedem Fall gilt: Die Pumpe läuft nie ohne Zeitlimit (nach Ablauf schaltet die Firmware selbst ab, zusätzlich ein unabhängiger Hardware-Timer) und nie länger, als der Tank noch reicht.
 - Antwort `200`: `{ "ok": true, "pumpOn": true, "seconds": 6, "ml": 60 }` (`seconds` und `ml` sind die tatsächlich geplante Laufzeit bzw. Menge, v1.1).
 - Ist der Tank leer: `409` mit `{ "ok": false, "error": "Tank ist leer" }`.
+- *(v1.3)* Ist die Pumpe nicht freigegeben (`pumpEnabled: false`): `403` mit `{ "ok": false, "error": "Pumpe ist ausgeschaltet (Admin-Modus)" }`. Dieselbe Sperre gilt für den Taster (zeigt dann 5 s den Füllstand) und die Automatik.
 - **Schutz gegen schnelle Wiederholung (v1.1, Verhaltensänderung gegenüber v1):**
   - Läuft die Pumpe schon, wird der Aufruf **nicht** mehr zu einer Verlängerung: Antwort `200` mit `pumpOn: true`, die Restzeit bleibt unverändert (v1 setzte sie neu, so ließ sich die Pumpe mit vielen Aufrufen dauerhaft laufen lassen).
   - Nach jedem Pumpenende (auch nach `/api/water/stop`) gilt eine **Mindestpause von 5 s**.
@@ -272,7 +274,7 @@ Echte und simulierte Werte getrennt (Header `X-Admin-Token`):
   },
   "config": {
     "moistureDryRaw": 2800, "moistureWetRaw": 1300, "mlPerSecond": 10.0,
-    "ledMaxMa": 500, "waterThresholdPct": 35, "ringIdlePulse": true, "demoHint": true
+    "ledMaxMa": 500, "waterThresholdPct": 35, "ringIdlePulse": true, "demoHint": true, "pumpEnabled": false
   },
   "autoWaterBlocked": true,
   "ring": "ok"
@@ -281,7 +283,7 @@ Echte und simulierte Werte getrennt (Header `X-Admin-Token`):
 
 - `real`: was der Topf ohne Simulation meldet (`health` aus den echten Werten berechnet, `localMinutes` aus der von der App gesendeten Uhrzeit oder `null`).
 - `sim`: `active`/`fields` wie in `GET /api/state`; je Faktor der simulierte Wert oder `null` (= echt). `sensorOffline` ist `true`, solange der Sensor als offline simuliert wird, sonst `false`; ebenso *(v1.3)* `appOffline`.
-- `config`: die gespeicherte Kalibrierung (siehe `POST /api/admin/config`).
+- `config`: die gespeicherte Kalibrierung und die Schalter (siehe `POST /api/admin/config`; `pumpEnabled` ist nicht gespeichert).
 - `autoWaterBlocked`: `true` solange `sim.active` (Automatik gesperrt).
 - `ring` *(v1.3)*: was der LED-Ring gerade zeigt (gleiche Logik wie die LEDs, damit die Vorführung ohne Blick auf den Topf prüfbar ist). Reihenfolge = Vorrang:
 
@@ -344,7 +346,7 @@ Die Presets lösen **nie** die Pumpe aus. Antwort `200`: Admin-State.
 
 ### `POST /api/admin/config`
 
-Kalibrierung, in `Preferences` gespeichert (übersteht den Neustart, anders als die Simulation). Body: Teilmenge von
+Kalibrierung und Schalter, in `Preferences` gespeichert (übersteht den Neustart, anders als die Simulation; Ausnahme `pumpEnabled`). Body: Teilmenge von
 
 | Feld | Typ | Wertebereich (geklemmt) | Standard | Bedeutung |
 | --- | --- | --- | --- | --- |
@@ -354,10 +356,11 @@ Kalibrierung, in `Preferences` gespeichert (übersteht den Neustart, anders als 
 | `ledMaxMa` | int | 50–500 | 500 | Stromlimit der LEDs in mA (FastLED bei 5 V). **500 ist die harte Obergrenze**, größere Werte werden auf 500 geklemmt |
 | `waterThresholdPct` | int | 0–100 | 35 | Gießschwelle in %; identisch mit `settings.moisture.value` (beide Wege ändern denselben Wert) |
 | `ringIdlePulse` | bool | – | `true` | *(v1.3)* Ring pulsiert im Zustand „alles gut“ (`ring: ok`); `false` = ruhig grün. Warnfarben pulsieren immer |
+| `pumpEnabled` | bool | – | `false` | *(v1.3)* Pumpe freigeben. **Wird nicht gespeichert:** nach jedem Neustart und nach `reset config` wieder `false`. `false` stoppt eine laufende Pumpe sofort |
 | `demoHint` | bool | – | `true` | *(v1.3)* Apps zeigen bei aktiver Simulation „Demo-Modus aktiv“ (`sim.hint` in `GET /api/state`); `false` blendet den Hinweis auf **allen** Handys aus |
 
 - Es muss gelten `moistureDryRaw − moistureWetRaw ≥ 200`, sonst `400` `{ "ok": false, "error": "…" }` und **nichts** wird übernommen (alles oder nichts).
-- Falscher Typ (auch Zahl statt `bool`): `400`. Unbekannte Schlüssel werden ignoriert. Zahlen werden gerundet (`mlPerSecond`: eine Nachkommastelle).
+- Falscher Typ (auch Zahl statt `bool`): `400`, nichts wird übernommen. Unbekannte Schlüssel werden ignoriert. Zahlen werden gerundet (`mlPerSecond`: eine Nachkommastelle).
 - Die Bodenfeuchte wird sofort mit der neuen Kalibrierung aus dem letzten Rohwert neu berechnet.
 - Antwort `200`: Admin-State.
 
@@ -429,4 +432,4 @@ curl -s -X POST -H 'Content-Type: application/json' -d '{"seconds":3}' http://lo
 - v1: Erstfassung. Gegenüber dem Entwurf v0 ergänzt: Fehlertabelle, `409` bei leerem Tank, Captive-Portal-Details, Rundung/Begrenzung, `tempSource`-Semantik.
 - v1.1: Neu `POST /api/time`, `POST /api/light`, `GET /api/history`; neue State-Felder `portionMl`, `pumpRemainingS`, `waterLockS`, `lastWateredAgoMin`, `lastWateredMl`, `timeSet`, `localMinutes`, `light`; `tankCapacityMl` am Lite = 400, `portionMl` = 60; `POST /api/water` ohne Body = eine Portion, Antwort mit `seconds`/`ml`, kein Verlängern bei laufender Pumpe, `429` bei Mindestpause (5 s) und Gießbudget (240 ml / 10 min), `413` bei zu großem Body. Bedeutung von `rimlight` (nur Leuchtstäbe, `auto` = Lichtplan) und `moisture` (Bodenfeuchte-Schwelle) sowie `temperature` (nur gespeichert) präzisiert; `fw` = `0.2.0`.
 - v1.2: Neu der Admin-Modus (`POST /api/admin/login|logout|sim|event|config|reset|tank/fill|led-test`, `GET /api/admin/state`, Header `X-Admin-Token`, Fehler `401`/`423`); `GET /api/state` bekommt `moistureValid`, `sim{active,fields}` und `notice{seq,kind}|null`. Sicherheitsregeln (Pumpen-Zeitlimit, Pause, Budget, LED-Limit) gelten unverändert, die Automatik gießt bei aktiver Simulation nicht. `fw` = `0.3.0`.
-- v1.3: `config.ringIdlePulse` (Ring pulsiert bei „alles gut“ oder leuchtet ruhig) und `config.demoHint` → `sim.hint` (Demo-Hinweis für alle Handys); Sim-Feld `appOffline` (alle Apps zeigen offline); `ring` im Admin-State; Presets räumen höherrangige Ring-Zustände ab (Ring zeigt unabhängig von der Reihenfolge die Ereignisfarbe); `notice.seq` startet nach dem Neustart zufällig. `fw` = `0.4.0`.
+- v1.3: `config.ringIdlePulse` (Ring pulsiert bei „alles gut“ oder leuchtet ruhig) und `config.demoHint` → `sim.hint` (Demo-Hinweis für alle Handys); Sim-Feld `appOffline` (alle Apps zeigen offline); `ring` im Admin-State; `pumpEnabled` (State und Admin-Config, Standard aus, nicht gespeichert, `POST /api/water` → `403`); Presets räumen höherrangige Ring-Zustände ab (Ring zeigt unabhängig von der Reihenfolge die Ereignisfarbe); `notice.seq` startet nach dem Neustart zufällig. `fw` = `0.4.0`.

@@ -37,6 +37,9 @@ export default function Watering() {
   } else if (w.offline) {
     title = LABELS.offline.title
     lines = [LABELS.offline.hint]
+  } else if (w.pumpDisabled) {
+    title = 'Pumpe ausgeschaltet'
+    lines = ['Im Admin-Modus freigeben (Karte „Topf“)']
   } else if (w.tankEmpty) {
     title = 'Tank ist leer'
     lines = ['Bitte Wasser auffüllen']

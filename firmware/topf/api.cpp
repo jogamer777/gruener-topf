@@ -145,6 +145,7 @@ static String stateJson() {
   j += ",\"tempSource\":\"chip\"";
   j += ",\"health\":" + String(hwHealth());
   j += String(",\"pumpOn\":") + (hwPumpOn() ? "true" : "false");
+  j += String(",\"pumpEnabled\":") + (hwPumpEnabled() ? "true" : "false");   // v1.3
   j += ",\"pumpRemainingS\":" + String(hwPumpRemainingS());
   j += ",\"waterLockS\":" + String(hwWaterLockS());
   int agoMin, ml;
@@ -301,6 +302,9 @@ static void handleWater(WebServer &server) {
       sendJson(server, 429, String("{\"ok\":false,\"error\":\"Bitte kurz warten\",\"retryAfterS\":") + warten + "}");
       break;
     }
+    case PUMP_DISABLED:   // v1.3
+      sendError(server, 403, "Pumpe ist ausgeschaltet (Admin-Modus)");
+      break;
     default:
       sendError(server, 409, "Tank ist leer");
   }
@@ -349,7 +353,8 @@ static String adminStateJson(uint32_t expiresInS) {
   snprintf(buf, sizeof buf, ",\"config\":{\"moistureDryRaw\":%d,\"moistureWetRaw\":%d,\"mlPerSecond\":%.1f,\"ledMaxMa\":%d,\"waterThresholdPct\":%d",
            c.dryRaw, c.wetRaw, c.mlPerSecond, c.ledMaxMa, c.thresholdPct);
   j += buf;
-  j += String(",\"ringIdlePulse\":") + (c.ringIdlePulse ? "true" : "false") + ",\"demoHint\":" + (c.demoHint ? "true" : "false") + "}";
+  j += String(",\"ringIdlePulse\":") + (c.ringIdlePulse ? "true" : "false") + ",\"demoHint\":" + (c.demoHint ? "true" : "false");
+  j += String(",\"pumpEnabled\":") + (hwPumpEnabled() ? "true" : "false") + "}";
   j += String(",\"autoWaterBlocked\":") + (hwAutoWaterBlocked() ? "true" : "false");
   j += String(",\"ring\":\"") + sim::ringName(hwRingMode()) + "\"}";
   return j;
@@ -490,10 +495,17 @@ static void handleAdminConfig(WebServer &server) {
     if (!jsonBoolAt(p, f.val)) { sendError(server, 400, "Falscher Typ: ringIdlePulse und demoHint müssen true oder false sein"); return; }
     *f.has = true;
   }
+  bool hatPumpe = false, pumpe = false;   // v1.3: nicht gespeichert, erst nach erfolgreicher Prüfung anwenden
+  const char *pp = jsonFindValue(b, "pumpEnabled");
+  if (pp) {
+    if (!jsonBoolAt(pp, &pumpe)) { sendError(server, 400, "Falscher Typ: pumpEnabled muss true oder false sein"); return; }
+    hatPumpe = true;
+  }
   if (!hwApplyCalibration(pt)) {
     sendError(server, 400, "moistureDryRaw muss mindestens 200 über moistureWetRaw liegen");
     return;
   }
+  if (hatPumpe) hwSetPumpEnabled(pumpe);
   sendJson(server, 200, adminStateJson(rest));
 }
 

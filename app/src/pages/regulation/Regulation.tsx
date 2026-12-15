@@ -122,7 +122,7 @@ function SettingCard({ settingKey, locked, onChange }: SettingCardProps) {
 /** Karte „Bewässerung“: Portion, Button „Jetzt gießen“ (startet und öffnet die Bewässerungsseite). */
 function WateringCard() {
   const navigate = useNavigate()
-  const { state, canStart, lockS, tankEmpty, message, start } = useWatering()
+  const { state, canStart, lockS, tankEmpty, pumpDisabled, message, start } = useWatering()
   const auto = state?.settings.moisture.auto ?? true
   const last = state?.lastWateredAgoMin ?? null
   const history = last === null ? 'Noch nicht gegossen' : `Zuletzt ${formatAgo(last)}`
@@ -150,7 +150,7 @@ function WateringCard() {
         </Button>
       </div>
       <p className="pointer-events-none relative m-0 mt-[12px] text-[14px] font-medium text-primary">
-        {message ?? (tankEmpty ? 'Tank ist leer · Bitte auffüllen' : lockS > 0 ? `Bitte kurz warten · noch ${lockS} s` : `${history} · ${LABELS.watering.auto} ${auto ? 'an' : 'aus'}`)}
+        {message ?? (pumpDisabled ? 'Pumpe aus · im Admin-Modus freigeben' : tankEmpty ? 'Tank ist leer · Bitte auffüllen' : lockS > 0 ? `Bitte kurz warten · noch ${lockS} s` : `${history} · ${LABELS.watering.auto} ${auto ? 'an' : 'aus'}`)}
       </p>
     </Card>
   )

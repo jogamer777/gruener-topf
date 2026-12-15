@@ -130,6 +130,10 @@ Gut zu wissen:
 - Unter „Werte simulieren“ lässt sich jeder Faktor einzeln einstellen (Schalter an, dann Regler): Bodenfeuchte, Wassertank, Healthbar, Gerätetemperatur, Uhrzeit des Topfs, Sensor offline.
 - Karte „Topf“: „LED-Test“ (5 s Farbdurchlauf) ist ein guter Effekt am Gerät. Er startet nicht, solange die Pumpe läuft.
 
+### Pumpe
+
+Die Pumpe ist **nach jedem Einschalten des Topfs aus** (Vorführgerät). Gießen geht erst, wenn im Admin-Panel unter „Topf“ **„Pumpe freigeben“** eingeschaltet ist; das gilt für App, Taster und Automatik. Vorher zeigt die Bewässerung „Pumpe ausgeschaltet“. Ausschalten stoppt eine laufende Pumpe sofort. Die Kalibrierung (Sensor trocken/nass, ml/s, LED-Limit) bleibt dagegen dauerhaft im Topf gespeichert, auch über Neustart und erneutes Flashen.
+
 ### Mit mehreren Handys (ein Admin-Handy, ein oder mehrere Vorführ-Handys)
 
 Getestet mit drei Browsern gleichzeitig gegen den Mock (ein Admin, zwei Vorführ-Handys). Alle Handys fragen den Topf alle 2 s ab, der Topf ist die einzige Wahrheit:
