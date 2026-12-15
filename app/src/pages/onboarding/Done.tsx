@@ -1,6 +1,28 @@
-import Placeholder from '../../components/layout/Placeholder'
+import { useEffect } from 'react'
+import { useNavigate } from 'react-router'
+import OnboardingFrame from '../../components/onboarding/OnboardingFrame'
+import OnboardingTitle from '../../components/onboarding/OnboardingTitle'
+import Pattern from '../../components/onboarding/Pattern'
+import { markOnboarded } from '../../lib/onboarding'
 
-/** Platzhalter (Fundament E0): Inhalt ersetzen, die Route in router.tsx bleibt unverändert. */
+/** Figma `259:66`: nach 1,5 s weiter zum Intro. */
+const DONE_MS = 1500
+
+/** Onboarding abgeschlossen: hellgrünes Muster, „Dein Topf ist bereit“, ohne Knopf. */
 export default function Done() {
-  return <Placeholder name={"Dein Topf\nist bereit"} node="259:66" tabBar={false} liveIsland={false} tone="card" titleSize="splash" />
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    markOnboarded()
+    const timer = setTimeout(() => navigate('/intro', { replace: true }), DONE_MS)
+    return () => clearTimeout(timer)
+  }, [navigate])
+
+  return (
+    <OnboardingFrame tone="card" skip={false} backdrop={<Pattern tone="hell" />}>
+      <OnboardingTitle size="splash" tracking="-0.045em" className="relative mt-[561px] pl-8">
+        {'Dein Topf\nist bereit'}
+      </OnboardingTitle>
+    </OnboardingFrame>
+  )
 }
