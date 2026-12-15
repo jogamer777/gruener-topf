@@ -43,7 +43,7 @@ curl -s localhost:5173/api/state       # Mock testen, Endpunkte siehe docs/api.m
 # Web-Build für den ESP (verifiziert 2026-12-15, Agent D)
 bash scripts/build-web.sh        # npm ci + lint + build, dist -> firmware/data/ (gzip -9), Größenbudget 1,5 MB, Exit 1 bei Überschreitung
 bash scripts/check-offline.sh    # prüft firmware/data/ (entpackt) auf externe http(s)://-Referenzen
-cd app && npm run preview -- --port 4177   # Build lokal ansehen: http://localhost:4177/#/onboarding/confirmation
+cd app && npm run preview -- --port 4177   # Build lokal ansehen: http://localhost:4177/#/onboarding
 ```
 Stand: `firmware/data/` = 309821 Bytes (≈ 300 KB; Budget 1,5 MB, Stand Fundament E0). Dateien: `index.html.gz`, `assets/index-*.js.gz` (91 KB), `assets/style-*.css.gz`,
 zwei Inter-woff2 (latin + latin-ext, ≈ 48/85 KB, nicht gzippt), `monstera.webp` (40 KB), `shapes.webp` (34 KB), SVGs als `.gz`.
@@ -122,7 +122,17 @@ Karten stehen mit `px-[17px]` Seitenrand in einem Container (Karte setzt keinen 
 
 **Zustände ansehen (nur Dev-Server):** `http://localhost:5173/?mock=stabil|warnung|kritisch|offline#/monitoring` überlagert Gesundheit/Tank/Offline in `useDeviceState` (`hooks/deviceStateMock.ts`); im Build entfällt der Code.
 
-**Alte Übernahme-Seiten:** `pages/home/Home.tsx`, `pages/onboarding/{Onboarding.tsx,steps/*}`, `regulation/detail/{Slider.tsx,settings.ts}` sind nicht mehr geroutet und dienen E1/E3/E2 als Vorlage (jeweils löschen, wenn übernommen). Der alte Inhalt von `Regulation.tsx`/`RegulationDetail.tsx` steht in `git show cea533b:app/src/pages/regulation/…`.
+**Alte Übernahme-Seiten:** `pages/home/Home.tsx` und `regulation/detail/{Slider.tsx,settings.ts}` sind nicht mehr geroutet und dienen E1/E2 als Vorlage (jeweils löschen, wenn übernommen). Der alte Inhalt von `Regulation.tsx`/`RegulationDetail.tsx` steht in `git show cea533b:app/src/pages/regulation/…`. Die alten Onboarding-Seiten (`pages/onboarding/steps/*`, `Onboarding.tsx`) und das Monstera-Foto sind durch E3 entfernt; übrig sind `components/layout/MainLayout.tsx` und `components/ui/circles/*` (Halbkreis-Muster als CSS, vom Onboarding nicht mehr genutzt; die Seiten verwenden das Bauhaus-Bild).
+
+**Onboarding und Intro (E3, 2026-12-15):** Ablauf `/` → (erster Start) `/onboarding` → `connect` → `plant` → `plant/confirm` → `water` → `config` → `done` → `/intro` → `/monitoring`; bei Fehlern `/onboarding/not-found`.
+- **Erststart-Flag:** `lib/onboarding.ts` (`localStorage`-Schlüssel `onboarded` = `'1'`, gewählte Pflanze `onboarding.plant`). `pages/RootRedirect.tsx`: Flag fehlt → `/onboarding`, sonst `/intro`. Das Flag setzen Abschluss (`Config`, `Done`) und **Überspringen** (führt wie im Design zum Intro, nicht zu „fertig“). **`resetOnboarding()`** löscht Flag und Pflanze (für Vorführungen; der Admin-Modus ruft sie auf, danach `navigate('/')`). Zum Testen im Browser: `localStorage.removeItem('onboarded')`.
+- **Bausteine** in `components/onboarding/`: `OnboardingFrame` (Rahmen ohne Tab-Leiste/Insel, Kopfzeile Überspringen + Zähler bei y = 62, `backdrop` für Muster/Kreise, `skipPlacement`), `OnboardingTitle`, `StepList`, `ProgressBarButton` („Weiter“/„Wartet...“), `OptionCard` (Radio), `TipRow`, `Pattern` (Bauhaus-Bild `bauhaus-dunkel.webp`/`bauhaus-hell.webp` in `public/`, Lage wie im Figma, mittig ausgerichtet). Seiten ordnen unten ausgerichtete Elemente mit `mt-auto mb-[…]` an (Maße aus dem 402 × 874-Frame, von oben bzw. von unten gemessen).
+- **Verbindung echt:** `Connect` wertet `useDeviceState()` aus (verbunden = `state !== null && !offline`); danach haken die drei Schritte im Abstand von 0,5 s ab, nach 10 s ohne Verbindung → `not-found` (`CONNECT_TIMEOUT_MS`). Zum Ansehen: `?mock=offline#/onboarding/connect`.
+- **Konfiguration:** „Einrichtung abschließen“ schreibt `setLight({enabled, 08:00–20:00})` und `setSetting('rimlight'|'moisture'|'temperature', {auto})` (Automatik = alle drei `auto: true`). Ist der Topf nicht erreichbar, geht es zu `not-found` statt zu „fertig“.
+- **Wasser:** reine Anleitung mit Auto-Schritten; „Tank gefüllt? Als voll melden“ ruft erst nach einer zweiten Bestätigung `refill()` auf (nie automatisch).
+- **Intro:** Balken füllt sich bis `health` (Farbe nach Stand der Pflanze), dann `/monitoring`; ohne Verbindung nach 5 s „Topf offline“ und weiter (Monitoring zeigt den Offline-Zustand).
+- **Schrift:** Die Titel/Schritte in Helvetica Neue Bold sind in Figma ≈ 10 % schmaler als Inter. Auf den Onboarding-Seiten ist die Laufweite deshalb auf −0,05 … −0,065 em gesetzt, damit Zeilenbreiten und Umbrüche zum Design passen (Kopfzeile bei 402 px gegen die Figma-PNGs gemessen).
+- **Adresse:** Der Hinweis auf der Fehlerseite nennt `192.168.4.1` ohne `http://`, weil `scripts/check-offline.sh` jede `http(s)://`-Zeichenkette im Build beanstandet.
 
 ## Nächste Schritte
 Siehe `TASKS.md`. Phase 0 (Repo, Gerüst) abgeschlossen, Phase 1: Agent A (Design-Analyse) fertig, siehe `docs/design-spec.md` und `docs/design-gap.md`; B–D laufen parallel.
