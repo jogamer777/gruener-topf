@@ -35,8 +35,3 @@ export function planDay(plan: Pick<LightPlan, 'fromMin' | 'toMin'>): DayPlan {
   }
   return { lightMin, darkMin, lightText, darkLines }
 }
-
-/** Stunden für die Säulenbeschriftung (ganze Zahl, sonst ein Komma-Wert). */
-export function minutesToHours(min: number): number {
-  return min / 60
-}

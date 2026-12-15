@@ -36,7 +36,7 @@ export default function RingGauge({ value, tone, className, drawn = true, durati
   const length = Math.max(share * CIRCUMFERENCE, 0.8)
   return (
     <div className={cn('relative aspect-square', className)} role="img" aria-label={`${Math.round(value)} Prozent`}>
-      <svg viewBox="0 0 100 100" className="absolute inset-0 size-full" aria-hidden="true">
+      <svg viewBox="0 0 100 100" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
         <circle cx="50" cy="50" r={RADIUS} fill="none" stroke="var(--white-79)" strokeWidth={STROKE} />
         <circle
           cx="50"

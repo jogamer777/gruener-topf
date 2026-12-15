@@ -87,7 +87,7 @@ export default function Tank() {
           </span>
         ))}
 
-        <div className="absolute top-[150px] left-[177px] max-w-[190px]">
+        <div className="absolute top-[150px] left-[215px] max-w-[160px]">
           <p className="m-0 text-[20px] leading-6 font-bold">noch:</p>
           <p className={cn('m-0 text-[45px] leading-[50px] font-bold tracking-[-0.02em]', low ? 'text-danger-text' : 'text-ink')}>
             {state ? pours : '–'}
@@ -96,8 +96,7 @@ export default function Tank() {
             {pours === 1 ? 'Gießvorgang' : 'Gießvorgänge'}
           </p>
           <p className="m-0 mt-3 text-[13px] leading-[17px] font-medium text-primary">
-            {empty ? 'Der Tank ist leer, die Pumpe sperrt.' : 'Geschätzt: '}
-            {!empty && `${state?.portionMl ?? 60} ml je Gießen, der Tankinhalt wird berechnet, nicht gemessen.`}
+            {empty ? 'Der Tank ist leer, die Pumpe sperrt.' : `Schätzung: ${state?.portionMl ?? 60} ml je Gießen, der Tank wird berechnet.`}
           </p>
         </div>
       </div>

@@ -122,7 +122,16 @@ Karten stehen mit `px-[17px]` Seitenrand in einem Container (Karte setzt keinen 
 
 **Zustände ansehen (nur Dev-Server):** `http://localhost:5173/?mock=stabil|warnung|kritisch|offline#/monitoring` überlagert Gesundheit/Tank/Offline in `useDeviceState` (`hooks/deviceStateMock.ts`); im Build entfällt der Code.
 
-**Alte Übernahme-Seiten:** `pages/home/Home.tsx`, `pages/onboarding/{Onboarding.tsx,steps/*}`, `regulation/detail/{Slider.tsx,settings.ts}` sind nicht mehr geroutet und dienen E1/E3/E2 als Vorlage (jeweils löschen, wenn übernommen). Der alte Inhalt von `Regulation.tsx`/`RegulationDetail.tsx` steht in `git show cea533b:app/src/pages/regulation/…`.
+**Alte Übernahme-Seiten:** `pages/onboarding/{Onboarding.tsx,steps/*}`, `regulation/detail/{Slider.tsx,settings.ts}` sind nicht mehr geroutet und dienen E1/E3/E2 als Vorlage (jeweils löschen, wenn übernommen). Der alte Inhalt von `Regulation.tsx`/`RegulationDetail.tsx` steht in `git show cea533b:app/src/pages/regulation/…`.
+
+### Monitoring (E1, `agent/e1-monitoring`)
+Seiten `pages/monitoring/*`, Bausteine `components/monitoring/*` (`RingGauge`, `TubeGauge`, `MetricCard`, `LightBars`, `DayCard`, `FactorRow`, `TipCard`, `OfflineBanner`, `NotificationItem`, `NotificationBanner`, `MonitoringShell` = `AppShell` + Banner + Auswertung der Zustandswechsel, `WideButton`, `HealthHistory`, `HistoryChart`).
+- **Logik** (alles reine Funktionen, leicht änderbar): `lib/monitoringScores.ts` (Faktoren Wasser/Licht/Gerätetemp./Bodenfeuchte, Idealbereich = Gießschwelle bis 70 %, Tipps), `lib/monitoringLight.ts` (Lichtplan -> Tagesdarstellung), `lib/events.ts` (Mitteilungen), `lib/monitoringHistory.ts` + `hooks/monitoring*.ts` (App-Verlauf), `lib/monitoringFormat.ts`.
+- **Mitteilungen:** `diffEvents()` vergleicht einen gespeicherten Schnappschuss mit dem neuen Zustand (Tank niedrig/aufgefüllt, kritisch/wieder stabil, offline/online, gegossen, Lichtphase). Speicher `localStorage` (`gt.events` max. 50, `gt.events.snapshot`, `gt.events.readAt`, `gt.notify.tank`). Es laufen nur Seiten unter `/monitoring` (`MonitoringShell` -> `useMonitoringTracker`); der Schnappschuss holt Wechsel nach. Besser wäre einmal global in `App.tsx` (nicht E1-Bereich). Das State-Feld `notice` (`{seq,kind}`) steht noch nicht in `docs/api.md` und wird ignoriert.
+- **Verlauf:** Healthbar 7 Tage = Tagesmittel in `gt.health.days`; Bodenfeuchte = `GET /api/history` (4 h), sonst `gt.moisture.log` (alle 5 min, 48 Punkte). Beides ist App-Sammlung und wird so beschriftet, nicht als Sensorhistorie.
+- **Lichtzyklus:** Der Topf kennt nur einen täglichen Plan (`state.light`); alle sieben Tage zeigen denselben Plan. Plan aus = graue Säulen „Keine Zeitangaben“.
+- **Tank:** „noch X Gießvorgänge“ = `floor(tankMl / portionMl)` (Schätzung, Tank wird berechnet). Warnung bei `isTankLow()` (< 30 %, wie die Live-Aktivität). „Jetzt Wasser auffüllen“ fragt zur Sicherheit zweimal (setzt den Tank per `refill()` auf voll).
+- Vorschau: `?mock=stabil|warnung|kritisch|offline#/monitoring`; beim Wechsel zwischen Vorschauen entstehen echte Mitteilungen (Banner). Zum Zurücksetzen `localStorage.clear()`.
 
 ## Nächste Schritte
 Siehe `TASKS.md`. Phase 0 (Repo, Gerüst) abgeschlossen, Phase 1: Agent A (Design-Analyse) fertig, siehe `docs/design-spec.md` und `docs/design-gap.md`; B–D laufen parallel.
