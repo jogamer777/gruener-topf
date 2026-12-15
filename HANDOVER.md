@@ -1,6 +1,6 @@
 # HANDOVER.md – Stand für die nächste Claude-Instanz
 
-*Zuletzt aktualisiert: 2026-12-15 (Phase 0).* Bitte bei jeder größeren Änderung pflegen.
+*Zuletzt aktualisiert: 2026-12-15 (Phase 1, Agent F: API v1.1, Firmware-Steuerung).* Bitte bei jeder größeren Änderung pflegen.
 
 ## Worum geht es?
 Schulprojekt „Grüner Topf“: smarter Pflanztopf. Das **Lite-Gerät** (XIAO ESP32-S3, bereits gelötet) soll bei der Vorführung ohne Router funktionieren:
@@ -56,6 +56,13 @@ cd app && node -e "require('sharp')('../docs/assets-original/monstera.png').resi
 
 Firmware:
 ```bash
+# Host-Test der reinen Logik (Zeitumrechnung, Lichtplan über Mitternacht, Klemmen, Gießgrenzen, Ringpuffer); kein Gerät nötig
+c++ -std=c++17 -Wall -Wextra -o /tmp/logic_test firmware/test/logic_test.cpp && /tmp/logic_test   # verifiziert: 100 Prüfungen, 0 Fehler
+# Mock-API (v1.1: /api/time, /api/light, /api/history, 429) lokal ansprechen
+bash scripts/dev.sh --port 5198 --strictPort &   # danach nur diesen Prozess beenden
+curl -s -X POST -H 'Content-Type: application/json' -d '{"epochMs":1797336000000,"utcOffsetMin":60}' localhost:5198/api/time
+curl -s -X POST -H 'Content-Type: application/json' -d '{"fromMin":1320,"toMin":360}' localhost:5198/api/light   # 22:00–06:00
+curl -s -X POST localhost:5198/api/water ; curl -s localhost:5198/api/history   # ohne Body = eine Portion (60 ml, 6 s)
 # Firmware (arduino-cli, ESP32-Core 3.3.x, FQBN esp32:esp32:XIAO_ESP32S3)
 # (verifiziert) Kompilieren; partitions.csv im Sketch gibt 4,87 MB LittleFS, Details in docs/hardware.md
 arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3:CDCOnBoot=cdc,PartitionScheme=default_8MB --warnings default firmware/topf
@@ -76,6 +83,7 @@ scripts/flash.sh build-fs
 - `Serial` geht nur über USB, wenn beim Compile `CDCOnBoot=cdc` gesetzt ist (siehe Befehl oben).
 - `POST`-Bodies der API brauchen `Content-Type: application/json`, sonst sieht der WebServer den Body nicht.
 - Der Lite hat **keinen** Temperatur- und keinen Luftfeuchte-Sensor.
+- **API v1.1 / Firmware 0.2.0 (nicht am Gerät getestet):** Der Topf hat keine Uhr; die App sendet die Handy-Zeit (`POST /api/time`, `useTopf()` macht das selbst), nach Stromverlust ist sie weg und der Lichtplan läuft als „immer an“. `ML_PER_SECOND` (config.h, 10 ml/s aus dem Legacy-Sketch) muss mit einem Messbecher kalibriert werden (Taster kurz = 6 s). Gießen ist gegen schnelle Wiederholung gesichert (keine Verlängerung, 5 s Pause, 240 ml je 10 min, `429`); ein langsamer Client im offenen Hotspot kann `loop()` bis 5 s bremsen, die Pumpe schaltet über den Failsafe-Timer trotzdem ab (Details `docs/hardware.md`).
 
 - Schrift: Manrope kommt als Variable Font aus `@fontsource-variable/manrope` (eigene `@font-face` in `app/src/index.css`, Familienname `Manrope`, 400–800, latin + latin-ext). Kein Google-Fonts-Import mehr.
 - Bilder im Code ohne führenden Slash (`monstera.webp`), da `base: './'` und die App immer unter `/` liegt. CSS-`url('/shapes.webp')` schreibt Vite automatisch um.
