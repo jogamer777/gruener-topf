@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { Bell, Waves } from 'lucide-react'
 import LightBars from '../../components/monitoring/LightBars'
 import MetricCard from '../../components/monitoring/MetricCard'
-import MonitoringShell from '../../components/monitoring/MonitoringShell'
+import AppShell from '../../components/layout/AppShell'
 import OfflineBanner from '../../components/monitoring/OfflineBanner'
 import RingGauge from '../../components/monitoring/RingGauge'
 import TubeGauge from '../../components/monitoring/TubeGauge'
@@ -48,7 +48,7 @@ export default function Monitoring() {
   const today = weekdayIndex(new Date(now))
 
   return (
-    <MonitoringShell title={'Status deiner\nPflanze'} action={<BellLink />}>
+    <AppShell title={'Status deiner\nPflanze'} action={<BellLink />}>
       <div className="mt-[11px] flex flex-col gap-4 px-[17px]">
         {offline && <OfflineBanner lastSeen={lastSeen} onRetry={() => void refresh()} />}
 
@@ -137,6 +137,6 @@ export default function Monitoring() {
           </h2>
         </MetricCard>
       </div>
-    </MonitoringShell>
+    </AppShell>
   )
 }

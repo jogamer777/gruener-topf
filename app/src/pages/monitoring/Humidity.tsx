@@ -1,4 +1,5 @@
-import MonitoringShell from '../../components/monitoring/MonitoringShell'
+import DetailOfflineBanner from '../../components/monitoring/DetailOfflineBanner'
+import AppShell from '../../components/layout/AppShell'
 import HistoryChart from '../../components/monitoring/HistoryChart'
 import TubeGauge from '../../components/monitoring/TubeGauge'
 import WideButton from '../../components/monitoring/WideButton'
@@ -36,7 +37,8 @@ export default function Humidity() {
       : 'Seit dem Einschalten noch nicht gegossen'
 
   return (
-    <MonitoringShell back tone="card" title={LABELS.moisture.title} titleSize="inter">
+    <AppShell back tone="card" title={LABELS.moisture.title} titleSize="inter">
+      <DetailOfflineBanner />
       <p className="m-0 px-[27px] text-[16px] leading-5 font-medium text-primary">
         Ideal: {band.min}–{band.max} % (ab der Gießschwelle)
       </p>
@@ -88,6 +90,6 @@ export default function Humidity() {
         )}
         <p className="m-0 mt-3 text-[14px] leading-5 font-bold text-primary">{lastWatered}</p>
       </section>
-    </MonitoringShell>
+    </AppShell>
   )
 }

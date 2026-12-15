@@ -1,6 +1,7 @@
+import DetailOfflineBanner from '../../components/monitoring/DetailOfflineBanner'
 import DayCard from '../../components/monitoring/DayCard'
 import LightBars from '../../components/monitoring/LightBars'
-import MonitoringShell from '../../components/monitoring/MonitoringShell'
+import AppShell from '../../components/layout/AppShell'
 import { useNow } from '../../hooks/monitoringNow'
 import { useDeviceState } from '../../hooks/useDeviceState'
 import { LABELS } from '../../lib/labels'
@@ -34,7 +35,8 @@ export default function LightCycle() {
         : `Plan des Topfs, gilt jeden Tag. Jetzt (${formatClock(state.localMinutes ?? 0, true)}): ${state.light.on ? 'Lichtphase' : 'Dunkelphase'}.`
 
   return (
-    <MonitoringShell back tone="card" title={<span className="ml-[25px]">{LABELS.light.title}</span>}>
+    <AppShell back tone="card" title={<span className="ml-[25px]">{LABELS.light.title}</span>}>
+      <DetailOfflineBanner />
       <div className="mt-[46px] px-[40px]">
         <LightBars light={light} variant="detail" today={today} />
         <div className="mt-[25px] flex flex-col items-center gap-[5px]">
@@ -52,6 +54,6 @@ export default function LightCycle() {
           <DayCard key={day} day={day} light={light} isToday={i === today} />
         ))}
       </div>
-    </MonitoringShell>
+    </AppShell>
   )
 }
