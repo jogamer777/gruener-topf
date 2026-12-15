@@ -12,3 +12,4 @@ firmware/build/
 *.pem
 figma-token*
 .DS_Store
+.claude/
