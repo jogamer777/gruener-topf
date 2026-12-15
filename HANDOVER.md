@@ -167,8 +167,28 @@ Seiten `pages/monitoring/*`, Bausteine `components/monitoring/*` (`RingGauge`, `
 - **Tank:** „noch X Gießvorgänge“ = `floor(tankMl / portionMl)` (Schätzung, Tank wird berechnet). Warnung bei `isTankLow()` (< 30 %, wie die Live-Aktivität). „Jetzt Wasser auffüllen“ fragt zur Sicherheit zweimal (setzt den Tank per `refill()` auf voll).
 - Vorschau: `?mock=stabil|warnung|kritisch|offline#/monitoring`; beim Wechsel zwischen Vorschauen entstehen echte Mitteilungen (Banner). Zum Zurücksetzen `localStorage.clear()`.
 
-## Nächste Schritte
-Siehe `TASKS.md`. Phase 0 (Repo, Gerüst) abgeschlossen, Phase 1: Agent A (Design-Analyse) fertig, siehe `docs/design-spec.md` und `docs/design-gap.md`; B–D laufen parallel.
+## Nächste Schritte (Stand 2026-12-15, Übergabe wegen Claude-Limit)
+
+**Auf `main` gemerged und geprüft:** App-Fundament, Monitoring (E1), Regulation (E2), Onboarding/Intro (E3), API v1.2 inkl. Admin-Modus-Firmware (AD-FW), Web-Build, Firmware-Basis. Prüfbefehle siehe „Befehle“ (tsc, lint, `scripts/build-web.sh`, `scripts/check-offline.sh`, `arduino-cli compile …`, Host-Tests in `firmware/test/`).
+
+**Zum Zeitpunkt der Übergabe liefen noch zwei Agenten (Branches können bereits auf origin liegen):**
+1. `agent/ad-ui` – Admin-Oberfläche (`/admin` PIN-Seite, `/admin/panel`, globaler „Demo-Modus aktiv“-Chip in `LiveIsland`).
+2. `agent/p1-polish` – Nacharbeit: Mitteilungen app-weit statt nur unter `/monitoring`, Offline-Hinweise auf Detailseiten, TabBar aktiv auf `/demo`/`/admin*`, Aufräumen (`MainLayout`, `components/ui/circles`, `shapes.webp`), `docs/qa.md` mit Figma-Vergleich.
+Falls die Branches existieren: `git fetch origin && git log origin/main..origin/agent/ad-ui --oneline`, dann mergen (`git merge origin/agent/ad-ui`), Konflikte lösen (meist nur `TASKS.md`/`HANDOVER.md`: beide Seiten behalten), danach alle Prüfungen laufen lassen und pushen. Existiert ein Branch nicht oder ist unvollständig, die Aufgabe aus `TASKS.md` neu angehen.
+
+**Danach offen (Reihenfolge):**
+1. **QA-Admin** (`docs/qa.md`): 3 Fehl-PINs → Sperre, Token-Ablauf, Presets, Limits unter Simulation, Mock gegen `docs/api.md` v1.2, `git log -p | grep -i pin` (keine echte PIN im öffentlichen Repo).
+2. **Doku:** `docs/demo-ablauf.md` (Schritt für Schritt für die Vorführung), `README.md` ausbauen (Screenshots optional, Repo ist öffentlich).
+3. **Übergabetest:** frischer `git clone` in leeren Ordner, nur nach HANDOVER.md bauen (`app` + Firmware kompilieren).
+4. **Gerät (nur mit ausdrücklicher Freigabe des Nutzers, XIAO am USB):** erst `cp firmware/topf/config.local.h.example firmware/topf/config.local.h` und eigene `ADMIN_PIN` (optional `AP_PASSWORD`) setzen, dann `scripts/flash.sh` (Warnhinweise lesen; es ist noch NIE gegen das Gerät gelaufen). Danach prüfen: Hotspot `Gruener-Topf`, Captive-Portal auf Android/iOS, App-Auslieferung aus LittleFS, LED-Flackern bei WLAN, Pumpe mit Failsafe, `ML_PER_SECOND` mit Messbecher kalibrieren (Standard 10 ml/s ist ein Startwert), Gießbudget 240 ml/10 min.
+5. Release-Tag setzen.
+
+**Offene Entscheidungen des Nutzers:** Hotspot-Passwort (aktuell offen), Gießbudget für die Vorführung (240 ml je 10 min = 4 Portionen), Healthbar-Zwischenstufe (aktuell 40–69 % „Hinweis“, mattes Koralle), Dark-Theme (bewusst später), Figma-Screens bleiben im öffentlichen Repo (`docs/figma-screens/`).
+
+**Nutzer-Entscheidungen, nicht ändern:** Repo bleibt **öffentlich**; Schrift Inter lokal; „Bodenfeuchte“ und „Gerätetemperatur (Demo)“ statt Luftfeuchte/Temperatur; Handy-Uhrzeit darf an den Topf; Hardware-Sicherheit (Pumpenlimit 10 s, Mindestpause, LED-Limit) gilt immer, auch im Admin-Modus.
+
+**Prompt für die nächste Claude-Instanz:**
+> Lies `HANDOVER.md`, `TASKS.md` und `AGENTS.md` im Repo `~/gruener-topf` (github.com/jogamer777/gruener-topf) und arbeite nach „Nächste Schritte“ weiter. Antworte auf Deutsch. Du bist Supervisor und delegierst parallel an Subagenten (eigene Worktrees/Branches). Nichts am Gerät ohne ausdrückliche Freigabe. Browser nur über gstack `/browse`.
 
 ## Datenschutz
 Nichts Persönliches ins Repo (Name, E-Mail, Passwörter, Chatdateien, Tokens). Details in `AGENTS.md`.
