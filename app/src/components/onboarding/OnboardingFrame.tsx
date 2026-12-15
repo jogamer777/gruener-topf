@@ -65,7 +65,7 @@ export default function OnboardingFrame({
                 className={cn(
                   'font-bold whitespace-nowrap',
                   COUNTER_TONES[counterTone],
-                  counterSize === 'lg' ? 'text-counter tracking-[-0.06em]' : 'text-[16px] tracking-normal',
+                  counterSize === 'lg' ? 'text-counter tracking-[-0.06em] [word-spacing:0.1em]' : 'text-[16px] tracking-normal',
                 )}
               >
                 {counter}
