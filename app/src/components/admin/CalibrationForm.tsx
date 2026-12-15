@@ -5,7 +5,7 @@ import ConfirmButton from './ConfirmButton'
 
 const FIELDS: Array<{ key: keyof AdminConfig; label: string; unit: string; hint: string; step: number }> = [
   { key: 'waterThresholdPct', label: 'Gießschwelle', unit: '%', hint: 'wie Regler Bodenfeuchte', step: 1 },
-  { key: 'mlPerSecond', label: 'Pumpe', unit: 'ml/s', hint: 'Messbecher, Taster kurz = 6 s', step: 0.1 },
+  { key: 'mlPerSecond', label: 'Pumpe', unit: 'ml/s', hint: 'Messbecher, Taster 6 s', step: 0.1 },
   { key: 'moistureDryRaw', label: 'Sensor trocken', unit: 'roh', hint: 'Rohwert an der Luft = 0 %', step: 1 },
   { key: 'moistureWetRaw', label: 'Sensor nass', unit: 'roh', hint: 'Rohwert im Wasser = 100 %', step: 1 },
   { key: 'ledMaxMa', label: 'LED-Stromlimit', unit: 'mA', hint: 'höchstens 500', step: 10 },

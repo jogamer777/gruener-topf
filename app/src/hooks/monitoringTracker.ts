@@ -16,7 +16,8 @@ export function useMonitoringTracker(): void {
     processState(state, offline)
     if (!offline) {
       recordHealth(state.health)
-      recordMoisture(state.moisturePct)
+      // Kein Messwert bei simuliertem Sensor-Ausfall (v1.2): nicht in den App-Verlauf schreiben
+      if (state.moistureValid !== false) recordMoisture(state.moisturePct)
     }
   }, [state, offline])
 }

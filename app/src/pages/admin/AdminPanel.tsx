@@ -308,12 +308,14 @@ export default function AdminPanel() {
         </AdminSection>
 
         {/* Vorführung */}
-        <AdminSection title="Vorführung" hint="Startet die App wie beim ersten Öffnen (Einrichtung). Der Topf behält seine Werte.">
+        <AdminSection title="Vorführung" hint="Startet die App wie beim ersten Öffnen (Einrichtung) und schaltet „App offline zeigen“ aus. Der Topf behält seine Werte.">
           <ConfirmButton
             className="w-full"
             icon={<RotateCcw size={18} strokeWidth={2.2} />}
             confirmLabel="Wirklich neu starten?"
             onConfirm={() => {
+              // „App offline zeigen“ würde das Onboarding sonst in „Topf nicht gefunden“ enden lassen
+              setDemoOffline(false)
               resetOnboarding()
               navigate('/', { replace: true })
             }}

@@ -84,7 +84,10 @@ export function factorsOf(state: TopfState): Factor[] {
       to: '/monitoring/temperature',
       chip: LABELS.temperature.chip,
     },
-    { key: 'moisture', label: LABELS.moisture.factor, score: moistureScore(state), to: '/monitoring/humidity', chip: null },
+    // v1.2: Sensor offline -> kein Messwert, Balken leer mit Hinweis-Chip statt einer erfundenen Bewertung
+    state.moistureValid === false
+      ? { key: 'moisture', label: LABELS.moisture.factor, score: 0, to: '/monitoring/humidity', chip: LABELS.moisture.sensorOffline }
+      : { key: 'moisture', label: LABELS.moisture.factor, score: moistureScore(state), to: '/monitoring/humidity', chip: null },
   ]
 }
 
@@ -109,7 +112,8 @@ export function tipFor(state: TopfState): Tip {
   const status = healthStatus(state.health)
   const critical = status === 'kritisch'
   const tankEmpty = state.tankMl < TANK_EMPTY_ML
-  const level = moistureLevel(state)
+  const sensorOffline = state.moistureValid === false
+  const level = sensorOffline ? null : moistureLevel(state)
 
   if (tankEmpty || isTankLow(state)) {
     return {
@@ -138,6 +142,14 @@ export function tipFor(state: TopfState): Tip {
       title: 'Tipp',
       text: `Die ${LABELS.moisture.title} ist hoch (${state.moisturePct} %). Warte mit dem Gießen, bis die Erde etwas abtrocknet.`,
       button: { label: LABELS.moisture.controlButton, to: '/regulation/moisture' },
+    }
+  }
+  if (sensorOffline) {
+    return {
+      tone: critical ? 'critical' : 'normal',
+      title: critical ? 'Sofort handeln' : 'Tipp',
+      text: `Der Bodensensor liefert keinen Messwert. Prüfe den Sensor in der Erde; automatisches Gießen pausiert solange.`,
+      button: { label: `${LABELS.moisture.title} ansehen`, to: '/monitoring/humidity' },
     }
   }
   if (lightScore(state) < 40) {

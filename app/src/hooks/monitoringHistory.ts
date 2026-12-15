@@ -43,7 +43,7 @@ export function useMoistureSeries(): MoistureSeries {
     }
   }, [])
 
-  const moisture = state?.moisturePct
+  const moisture = state && state.moistureValid !== false ? state.moisturePct : undefined
   return useMemo(() => {
     if (history && history.moisture.length >= 2) {
       const n = history.moisture.length
