@@ -544,7 +544,8 @@ class MockTopf {
     if (lock > 0) {
       return { status: 429, json: { ok: false, error: 'Bitte kurz warten', retryAfterS: lock }, retryAfterS: lock }
     }
-    seconds = Math.min(seconds, this.tankMl / this.cfg.mlPerSecond)
+    // Trockenlauf vermeiden: es zählt der kleinere von echtem und simuliertem Tank (wie die Firmware)
+    seconds = Math.min(seconds, Math.min(this.tankMl, this.effTankMl) / this.cfg.mlPerSecond)
     const ml = Math.round(seconds * this.cfg.mlPerSecond)
     this.budgetMl = Math.max(0, this.budgetMl - ml)
     this.source = 'app'
