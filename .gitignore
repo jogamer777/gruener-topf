@@ -13,3 +13,6 @@ firmware/build/
 figma-token*
 .DS_Store
 .claude/
+
+# Admin-PIN und lokale Einstellungen (Repo ist öffentlich!)
+firmware/topf/config.local.h
