@@ -142,7 +142,7 @@ Start mit der eigenen Test-Konfiguration (ändert `vite.config.ts` nicht):
 Einbindung in die reguläre `app/vite.config.ts` (gehört Agent D, wird beim Merge ergänzt) – zwei Zeilen:
 
 ```ts
-import { mockApi } from './vite.mock'          // oben bei den Imports
+import { mockApi } from './vite.mock.ts'        // oben bei den Imports
 // ...
 plugins: [react(), babel(...), tailwindcss(), mockApi()],   // im plugins-Array
 ```

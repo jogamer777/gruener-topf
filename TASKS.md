@@ -10,7 +10,7 @@ Legende: `[ ]` offen · `[~]` in Arbeit (Agent nennen) · `[x]` fertig
 
 ## Phase 1 – parallel (unabhängig voneinander)
 - [ ] **A Design-Analyst:** Figma lesen → `docs/design-spec.md` (Tokens, Screens, Komponenten, Abstände), Lückenliste gegenüber `app/`
-- [ ] **B API/Vertrag:** `docs/api.md`, TS-Typen `app/src/api/types.ts`, Mock-Server im Vite-Dev (`app/vite.mock.ts`), `scripts/dev.sh`
+- [x] **B API/Vertrag:** `docs/api.md`, TS-Typen `app/src/api/types.ts`, Mock-Server im Vite-Dev (`app/vite.mock.ts`), `scripts/dev.sh`
 - [ ] **C Firmware-Basis:** `firmware/topf/` (AP `Gruener-Topf`, DNS-Captive-Portal, WebServer, LittleFS, `/api/state` mit echten Sensorwerten), `arduino-cli compile` für `esp32:esp32:XIAO_ESP32S3`
 - [ ] **D Web-Build:** HashRouter, lokale Schrift (Manrope woff2), Bilder verkleinern (monstera.png 1,8 MB), gzip-Build nach `firmware/data/`, Größenbudget-Check, `scripts/build-web.sh`
 
@@ -29,6 +29,11 @@ Legende: `[ ]` offen · `[~]` in Arbeit (Agent nennen) · `[x]` fertig
 - [ ] `scripts/flash.sh` (nur nach Bestätigung am Gerät ausführen)
 - [ ] Übergabetest: frischer `git clone` + HANDOVER.md → Build klappt
 - [ ] Release-Tag
+
+## Merge-Hinweise
+- **B → D (`app/vite.config.ts`):** Mock-API einbinden: oben `import { mockApi } from './vite.mock.ts'` und im `plugins`-Array `mockApi()` ergänzen (nur Dev, `apply: 'serve'`). Danach sind `app/vite.mock.config.ts` und der `--config`-Teil in `scripts/dev.sh` überflüssig.
+- **B → D (`app/tsconfig.node.json`):** `include` um `vite.mock.ts` (und `vite.mock.config.ts`) erweitern, damit `tsc -b` sie mitprüft (benötigt `@types/node`, ist vorhanden).
+- **B → E (Frontend):** Hook `useTopf()` aus `app/src/api/useTopf.ts` nutzen (Polling 2 s, `offline`, optimistisches `setSetting`).
 
 ## Offene Entscheidungen
 - Funktion von „Temperatur“ und „Luftfeuchtigkeit“ am Lite (kein Temp-/Luftfeuchte-Sensor): Vorschlag Rimlight → LED-Helligkeit, „Luftfeuchtigkeit“ → Bodenfeuchte-Sollwert, Temperatur → Chip-Temperatur oder „Demo“-Kennzeichnung

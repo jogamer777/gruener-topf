@@ -25,8 +25,10 @@ scripts/        build-web.sh, flash.sh, dev.sh
 ## Befehle (bitte ergänzen, sobald verifiziert)
 ```bash
 # App
-cd app && npm ci && npm run dev        # Entwicklung (später mit Mock-API)
+cd app && npm ci && npx tsc -b && npm run lint   # verifiziert (1 bekannte Lint-Warnung in HalfCircleGrid.tsx)
 cd app && npm run lint && npm run build
+./scripts/dev.sh                       # Dev-Server MIT Mock-API (verifiziert), Port 5173; Extra-Optionen z. B. --port 5199 --strictPort
+curl -s localhost:5173/api/state       # Mock testen, Endpunkte siehe docs/api.md
 
 # Firmware (arduino-cli, ESP32-Core 3.3.x, FQBN esp32:esp32:XIAO_ESP32S3)
 arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3 firmware/topf
