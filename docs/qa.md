@@ -14,7 +14,7 @@
 | Keine Internet-Referenzen | `bash scripts/check-offline.sh` | ✅ |
 | Host-Test Logik | `firmware/test/logic_test.cpp` | ✅ 100 Prüfungen, 0 Fehler |
 | Host-Test Admin | `firmware/test/admin_test.cpp` | ✅ 3258 Prüfungen, 0 Fehler (v1.3, mit `-include unistd.h`) |
-| Firmware kompilieren | `arduino-cli compile …` (siehe HANDOVER) | ✅ v1.3 / fw 0.4.0: 1 028 204 Bytes (30 %), 48 248 Bytes RAM, keine Warnung im eigenen Code. Noch nicht geflasht |
+| Firmware kompilieren | `arduino-cli compile …` (siehe HANDOVER) | ✅ v1.3 / fw 0.4.0: 1 028 204 Bytes (30 %), 48 248 Bytes RAM, keine Warnung im eigenen Code. Am 2026-12-15 geflasht (Firmware + App, Hashes verifiziert); Funktion am Gerät siehe Abschnitt 5 |
 | Test-PIN nicht im Build | `zcat < firmware/data/assets/index-*.js.gz \| grep -c "Test-PIN"` | ✅ 0 (der Hinweis steht nur im Dev-Server) |
 
 ## 2. QA-Admin gegen den Mock (`scripts/qa-admin.mjs`)
