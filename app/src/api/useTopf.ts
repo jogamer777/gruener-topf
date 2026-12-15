@@ -1,10 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getState, postSettings, refillTank, startWater, stopWater } from './client'
+import {
+  ApiRequestError,
+  getState,
+  postSettings,
+  refillTank,
+  sendTime,
+  setLight as postLight,
+  startWater,
+  stopWater,
+} from './client'
 import { POLL_INTERVAL_MS, SETTING_LIMITS } from './types'
-import type { SettingKey, Setting, TopfState } from './types'
+import type { LightPatch, SettingKey, Setting, TopfState } from './types'
 
 /** Nach so vielen Fehlern in Folge gilt der Topf als offline. */
 const OFFLINE_AFTER_FAILURES = 2
+
+/** Uhrzeit des Topfs höchstens so oft (ms) neu senden, wenn sie schon stimmt. */
+const TIME_RESYNC_MS = 10 * 60 * 1000
+/** Mindestabstand (ms) zwischen zwei Sendeversuchen, auch nach Fehlern. */
+const TIME_RETRY_MS = 15 * 1000
+/** Abweichung (Minuten) der Topf-Uhrzeit von der Handy-Uhrzeit, ab der neu gesendet wird. */
+const TIME_DRIFT_MIN = 2
+
+function localMinutesNow(): number {
+  const d = new Date()
+  return d.getHours() * 60 + d.getMinutes()
+}
+
+/** Kleinster Abstand zweier Uhrzeiten (Minuten) auf dem 24-Stunden-Kreis. */
+function minuteDistance(a: number, b: number): number {
+  const d = Math.abs(a - b) % 1440
+  return Math.min(d, 1440 - d)
+}
 
 export interface UseTopf {
   /** Letzter bekannter Zustand (auch bei Offline noch der alte Stand), `null` vor der ersten Antwort. */
@@ -17,7 +44,10 @@ export interface UseTopf {
   lastSeen: number | null
   /** Einstellung ändern; die Anzeige springt sofort um (optimistisch), bei Fehler zurück. */
   setSetting: (key: SettingKey, patch: Partial<Setting>) => Promise<void>
-  water: (seconds: number) => Promise<void>
+  /** Gießen. Ohne Argument eine Portion (60 ml am Lite), mit `seconds` v1-Verhalten (max. 10 s). */
+  water: (seconds?: number) => Promise<void>
+  /** Lichtplan ändern (Minuten seit Mitternacht). */
+  setLight: (patch: LightPatch) => Promise<void>
   stopWater: () => Promise<void>
   refill: () => Promise<void>
   /** Sofort neu abfragen. */
@@ -38,6 +68,7 @@ export function useTopf(): UseTopf {
   // Zähler laufender Schreibzugriffe: solange > 0, werden Polling-Antworten verworfen,
   // damit sie das optimistische Update nicht überschreiben.
   const pending = useRef(0)
+  const lastTimeSent = useRef(0)
 
   const onSuccess = useCallback((next: TopfState) => {
     failures.current = 0
@@ -48,19 +79,45 @@ export function useTopf(): UseTopf {
   }, [])
 
   const onFailure = useCallback((e: unknown) => {
-    failures.current += 1
     setError(e instanceof Error ? e.message : 'Unbekannter Fehler')
+    // Nur Verbindungsfehler (status 0) zählen für „offline“; Antworten wie 409/429 sind normale Ablehnungen.
+    if (e instanceof ApiRequestError && e.status !== 0) return
+    failures.current += 1
     if (failures.current >= OFFLINE_AFTER_FAILURES) setOffline(true)
   }, [])
+
+  /** Sendet die Handy-Uhrzeit, wenn der Topf sie nicht kennt oder sie abweicht (der Topf hat keine Uhr). */
+  const syncTime = useCallback(
+    async (next: TopfState) => {
+      const now = Date.now()
+      if (now - lastTimeSent.current < TIME_RETRY_MS) return
+      const stale =
+        !next.timeSet ||
+        next.localMinutes === null ||
+        minuteDistance(next.localMinutes, localMinutesNow()) > TIME_DRIFT_MIN ||
+        now - lastTimeSent.current > TIME_RESYNC_MS
+      if (!stale) return
+      lastTimeSent.current = now
+      try {
+        onSuccess(await sendTime())
+      } catch {
+        // Nicht kritisch; nächster Versuch nach TIME_RETRY_MS
+      }
+    },
+    [onSuccess],
+  )
 
   const refresh = useCallback(async () => {
     try {
       const next = await getState()
-      if (pending.current === 0) onSuccess(next)
+      if (pending.current === 0) {
+        onSuccess(next)
+        void syncTime(next)
+      }
     } catch (e) {
       onFailure(e)
     }
-  }, [onSuccess, onFailure])
+  }, [onSuccess, onFailure, syncTime])
 
   useEffect(() => {
     let stopped = false
@@ -99,7 +156,7 @@ export function useTopf(): UseTopf {
   )
 
   const water = useCallback(
-    async (seconds: number) => {
+    async (seconds?: number) => {
       try {
         const res = await startWater(seconds)
         setState((s) => (s ? { ...s, pumpOn: res.pumpOn } : s))
@@ -109,6 +166,17 @@ export function useTopf(): UseTopf {
       }
     },
     [onFailure],
+  )
+
+  const setLight = useCallback(
+    async (patch: LightPatch) => {
+      try {
+        onSuccess(await postLight(patch))
+      } catch (e) {
+        onFailure(e)
+      }
+    },
+    [onSuccess, onFailure],
   )
 
   const stop = useCallback(async () => {
@@ -129,5 +197,5 @@ export function useTopf(): UseTopf {
     }
   }, [onSuccess, onFailure])
 
-  return { state, offline, error, lastSeen, setSetting, water, stopWater: stop, refill, refresh }
+  return { state, offline, error, lastSeen, setSetting, water, setLight, stopWater: stop, refill, refresh }
 }

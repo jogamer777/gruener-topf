@@ -40,7 +40,8 @@ Legende: `[ ]` offen · `[~]` in Arbeit (Agent nennen) · `[x]` fertig
   - [ ] E3 Konfiguration Automatik/Manuell (`2018:631`, `2018:655`)
   - [ ] E3 Topf nicht gefunden (`2018:685`)
   - [ ] E3 Intro/Splash `/intro` (`261:429`, `261:436`)
-- [ ] **F Firmware-Steuerung:** `/api/settings`, `/api/water` (Zeitlimit), LED-Modi, `Preferences`
+- [x] **F Firmware-Steuerung:** `/api/settings`, `/api/water` (Zeitlimit), LED-Modi, `Preferences` – Branch `agent/f-control`, **Vertrag v1.1** (`docs/api.md`): Uhrzeit vom Handy (`POST /api/time`), Lichtplan (`POST /api/light`), Kurzzeitverlauf (`GET /api/history`), Portion 60 ml / Tank 400 ml, Gießgrenzen (Pause 5 s, Budget 240 ml/10 min, `429`), Host-Test `firmware/test/`. **Am Gerät noch nicht getestet** (siehe `docs/hardware.md`, „Status der Prüfungen“).
+  - Frontend (E1–E3): `useTopf()` sendet die Uhrzeit selbst (`sendTime`), bietet `setLight(...)` und `water()` ohne Argument (= eine Portion); Verlauf/Mitteilungen/7-Tage-Kurve sammelt die App in `localStorage`.
 
 ## Admin-Modus (PIN) – Wunsch des Nutzers 2026-12-15
 Details: `docs/admin-modus.md` (Konzept) und Abschnitt „Admin“ in `docs/api.md` (Vertrag v1.2, kommt von AD-FW).
@@ -66,6 +67,5 @@ Reihenfolge: erst F und E0 mergen, dann AD-FW, danach AD-UI (+ Einstieg über E2
 - **B → E (Frontend):** Hook `useTopf()` aus `app/src/api/useTopf.ts` nutzen (Polling 2 s, `offline`, optimistisches `setSetting`).
 
 ## Offene Entscheidungen
-- Funktion von „Temperatur“ und „Luftfeuchtigkeit“ am Lite (kein Temp-/Luftfeuchte-Sensor): Vorschlag Rimlight → LED-Helligkeit, „Luftfeuchtigkeit“ → Bodenfeuchte-Sollwert, Temperatur → Chip-Temperatur oder „Demo“-Kennzeichnung
-- Hotspot-Passwort ja/nein
+- (entschieden, vom Nutzer) „Luftfeuchtigkeit“ = Bodenfeuchte-Schwelle, „Temperatur“ = Gerätetemperatur (nur Anzeige, `temperature.value` nur gespeichert), Rimlight = Leuchtstäbe; Hotspot bleibt offen; Handy darf die Uhrzeit senden; Tank 400 ml / Portion 60 ml
 - Vorführtermin (alter Stand: Montag 10:00)

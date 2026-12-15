@@ -1,5 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import { sendTime } from '../api/client'
+import type { ReactNode } from 'react'
 import { useTopf } from '../api/useTopf'
 import { applyMock, readMock } from './deviceStateMock'
 import { DeviceStateContext, type DeviceState } from './useDeviceState'
@@ -11,16 +10,7 @@ const MOCK_LAST_SEEN = Date.now() - 2 * 3600_000
 /** Startet das Polling genau einmal und stellt den Zustand per Context bereit. */
 export function DeviceStateProvider({ children }: { children: ReactNode }) {
   const topf = useTopf()
-  const timeSent = useRef(false)
-  const reachable = topf.state !== null && !topf.offline
-
-  // Handy-Uhrzeit einmalig beim ersten erfolgreichen Abruf schicken; Fehler (z. B. 404, solange
-  // die Firmware den Endpunkt noch nicht kennt) bewusst ignorieren.
-  useEffect(() => {
-    if (!reachable || timeSent.current) return
-    timeSent.current = true
-    sendTime().catch(() => {})
-  }, [reachable])
+  // Die Handy-Uhrzeit sendet useTopf selbst (auch erneut nach Neustart des Topfs, siehe docs/api.md).
 
   const value: DeviceState = mock
     ? {
