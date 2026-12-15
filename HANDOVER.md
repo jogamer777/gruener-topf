@@ -14,7 +14,7 @@ Das Design stammt aus Figma („App Grüner Topf (EDU Version)“, Node `259-2`)
 
 ## Architektur
 ```
-app/            React 19 + TS + Vite 8 + Tailwind 4 + react-router 7 (HashRouter geplant)
+app/            React 19 + TS + Vite 8 + Tailwind 4 + react-router 7 (HashRouter, umgesetzt)
 firmware/topf/  ESP-Sketch (AP + DNS + WebServer + LittleFS + Hardware-Logik)   [noch leer]
 firmware/legacy/Topf_Lite.ino   bisherige Firmware ohne WLAN (Referenz für Pin-, Pumpen-, Tank-Logik)
 firmware/data/  Build-Ausgabe der App (gzip), gitignored
@@ -28,6 +28,22 @@ scripts/        build-web.sh, flash.sh, dev.sh
 cd app && npm ci && npm run dev        # Entwicklung (später mit Mock-API)
 cd app && npm run lint && npm run build
 
+# Web-Build für den ESP (verifiziert 2026-12-15, Agent D)
+bash scripts/build-web.sh        # npm ci + lint + build, dist -> firmware/data/ (gzip -9), Größenbudget 1,5 MB, Exit 1 bei Überschreitung
+bash scripts/check-offline.sh    # prüft firmware/data/ (entpackt) auf externe http(s)://-Referenzen
+cd app && npm run preview -- --port 4177   # Build lokal ansehen: http://localhost:4177/#/onboarding/confirmation
+```
+Stand: `firmware/data/` = 214969 Bytes (≈ 210 KB; Budget 1,5 MB). Dateien: `index.html.gz`, `assets/index-*.js.gz` (91 KB), `assets/style-*.css.gz`,
+zwei Manrope-woff2 (latin + latin-ext, je ≈ 15/25 KB, nicht gzippt), `monstera.webp` (40 KB), `shapes.webp` (34 KB), SVGs als `.gz`.
+Der ESP muss `*.gz` mit `Content-Encoding: gzip` ausliefern und den MIME-Typ aus dem Namen ohne `.gz` ableiten (`.woff2` → `font/woff2`, `.webp` → `image/webp`).
+
+Bilder neu erzeugen (Originale in `docs/assets-original/`; `sharp` ist devDependency, `cwebp`/`magick` fehlen auf dem Mac):
+```bash
+cd app && node -e "require('sharp')('../docs/assets-original/monstera.png').resize({width:800}).webp({quality:80,effort:6}).toFile('public/monstera.webp')"
+```
+
+Firmware:
+```bash
 # Firmware (arduino-cli, ESP32-Core 3.3.x, FQBN esp32:esp32:XIAO_ESP32S3)
 arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3 firmware/topf
 # Upload (Port am Gerät prüfen, war /dev/cu.usbmodem101): erst nach Bestätigung des Nutzers!
@@ -40,8 +56,14 @@ arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3 firmware/topf
 - Leuchtstäbe sind runde WS2812B-Module (GRB). Mit PL9823 wäre RGB nötig. Nie LEDs anschließen, ohne die Pins zu messen.
 - LED-Stromlimit: FastLED `setMaxPowerInVoltsAndMilliamps(5, 500)` beibehalten; Pumpe und volle LED-Helligkeit nicht gleichzeitig.
 - Hotspot hat kein Internet: Google Fonts & Co. funktionieren nicht, alles lokal bündeln.
-- BrowserRouter bricht beim Reload auf dem ESP (404) → HashRouter nutzen.
+- (erledigt) BrowserRouter bricht beim Reload auf dem ESP (404) → HashRouter nutzen.
 - Der Lite hat **keinen** Temperatur- und keinen Luftfeuchte-Sensor.
+
+- Schrift: Manrope kommt als Variable Font aus `@fontsource-variable/manrope` (eigene `@font-face` in `app/src/index.css`, Familienname `Manrope`, 400–800, latin + latin-ext). Kein Google-Fonts-Import mehr.
+- Bilder im Code ohne führenden Slash (`monstera.webp`), da `base: './'` und die App immer unter `/` liegt. CSS-`url('/shapes.webp')` schreibt Vite automatisch um.
+- `check-offline.sh` whitelistet nur inerte Strings (w3.org-Namespaces, react.dev/errors, reactrouter.com-Hinweistexte, `http://localhost`, tailwindcss.com-Lizenzkommentar).
+- Vite-Config: Mock-API ist als Kommentar vorbereitet (`// import { mockApi } from './vite.mock'`, `// mockApi()`), der Supervisor schaltet sie beim Merge ein.
+- `oxlint` meldet eine bestehende Warnung (`Math.random` in `HalfCircleGrid.tsx`), kein Fehler.
 
 ## Nächste Schritte
 Siehe `TASKS.md`. Phase 0 (Repo, Gerüst) abgeschlossen, Phase 1 (Agenten A–D parallel) startet danach.
