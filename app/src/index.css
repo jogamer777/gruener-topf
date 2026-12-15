@@ -1,0 +1,12 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
+@import "./colors.css";
+
+@theme {
+  --animate-hourglass: hourglass 1.6s cubic-bezier(0.7, 0, 0.3, 1) infinite;
+
+  @keyframes hourglass {
+    0%, 25% { transform: rotate(0deg); }
+    75%, 100% { transform: rotate(180deg); }
+  }
+}

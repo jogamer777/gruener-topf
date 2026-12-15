@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme {
+    --color-primary: #5C5E3A; /*Dunkelgrün*/
+    --color-secondary: #949863; /*Hellgrün*/
+    --color-tertiary: #EFECE6; /*Weiß*/
+    --color-quaternary: #E7E0D0; /*Eierschalenweiß*/
+
+    --color-border: #000000; /*Pures Schwarz*/
+
+    --color-text-primary: #000000; /*Pures Schwarz*/
+    --color-text-secondary: #E7E0D0; /*Eierschalenweiß*/
+    --color-text-tertiary: #5C5E3A; /*Dunkelgrün*/
+}

@@ -1,0 +1,14 @@
+# Abhängigkeiten / Build
+node_modules/
+dist/
+firmware/data/
+firmware/build/
+*.bin
+*.elf
+# Geheimnisse und private Daten – niemals committen
+.env
+.env.*
+*.jsonl
+*.pem
+figma-token*
+.DS_Store
