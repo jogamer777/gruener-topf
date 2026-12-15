@@ -25,8 +25,10 @@ scripts/        build-web.sh, flash.sh, dev.sh
 ## Befehle (bitte ergänzen, sobald verifiziert)
 ```bash
 # App
-cd app && npm ci && npm run dev        # Entwicklung (später mit Mock-API)
+cd app && npm ci && npx tsc -b && npm run lint   # verifiziert (1 bekannte Lint-Warnung in HalfCircleGrid.tsx)
 cd app && npm run lint && npm run build
+./scripts/dev.sh                       # Dev-Server MIT Mock-API (verifiziert), Port 5173; Extra-Optionen z. B. --port 5199 --strictPort
+curl -s localhost:5173/api/state       # Mock testen, Endpunkte siehe docs/api.md
 
 # Web-Build für den ESP (verifiziert 2026-12-15, Agent D)
 bash scripts/build-web.sh        # npm ci + lint + build, dist -> firmware/data/ (gzip -9), Größenbudget 1,5 MB, Exit 1 bei Überschreitung
