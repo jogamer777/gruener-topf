@@ -2,6 +2,9 @@
 #include "config.h"
 #include "hardware.h"
 #include "logic.h"
+#include "admin_auth.h"
+#include "sim.h"
+#include <esp_random.h>
 
 // ---------- minimale JSON-Hilfen (ohne externe Bibliothek) ----------
 // Sucht "key" als Objektschlüssel und liefert einen Zeiger auf den Beginn des Wertes
@@ -54,6 +57,25 @@ static bool jsonBoolAt(const char *p, bool *out) {
   return false;
 }
 
+static bool jsonNullAt(const char *p) { return p && strncmp(p, "null", 4) == 0; }
+
+// Textwert "..." ab p (ohne Escape-Auswertung). Kopiert höchstens cap-1 Zeichen nach out, `*len` ist die volle Länge
+// bis zum schließenden Anführungszeichen. false, wenn dort kein Text steht oder er nicht abgeschlossen ist.
+static bool jsonStringAt(const char *p, char *out, size_t cap, size_t *len) {
+  if (!p || *p != '"') return false;
+  p++;
+  size_t n = 0;
+  while (p[n] != '\0' && p[n] != '"') {
+    if (n + 1 < cap) out[n] = p[n];
+    n++;
+  }
+  if (p[n] != '"') return false;
+  size_t kopiert = n + 1 < cap ? n : cap - 1;
+  out[kopiert] = '\0';
+  *len = n;
+  return true;
+}
+
 // Grobe Prüfung: Body ist ein JSON-Objekt {...}
 static bool jsonLooksLikeObject(String body) {
   body.trim();
@@ -90,6 +112,15 @@ static void sendError(WebServer &server, int code, const char *msg) {
 
 static String settingJson(const Setting &s) {
   return String("{\"value\":") + s.value + ",\"auto\":" + (s.autoMode ? "true" : "false") + "}";
+}
+
+// ["moisturePct","tankMl",…] der simulierten Faktoren
+static String simFieldsJson() {
+  const char *namen[6];
+  int n = hwSim().fieldNames(namen, 6);
+  String j = "[";
+  for (int i = 0; i < n; i++) { if (i) j += ","; j += String("\"") + namen[i] + "\""; }
+  return j + "]";
 }
 
 static String stateJson() {
@@ -130,7 +161,15 @@ static String stateJson() {
   j += String(",\"on\":") + (hwLightOn() ? "true" : "false") + "}";
   j += ",\"settings\":{\"rimlight\":" + settingJson(st.rimlight);
   j += ",\"moisture\":" + settingJson(st.moisture);
-  j += ",\"temperature\":" + settingJson(st.temperature) + "}}";
+  j += ",\"temperature\":" + settingJson(st.temperature) + "}";
+  // v1.2: Sensor gültig, Simulation, Mitteilung
+  j += String(",\"moistureValid\":") + (hwMoistureValid() ? "true" : "false");
+  j += ",\"sim\":{\"active\":" + String(hwSim().active() ? "true" : "false") + ",\"fields\":" + simFieldsJson() + "}";
+  uint32_t seq;
+  sim::Preset kind;
+  if (hwNotice(&seq, &kind)) j += ",\"notice\":{\"seq\":" + String(seq) + ",\"kind\":\"" + sim::presetName(kind) + "\"}";
+  else j += ",\"notice\":null";
+  j += "}";
   return j;
 }
 
@@ -247,7 +286,7 @@ static void handleWater(WebServer &server) {
     case PUMP_OK: {
       char buf[96];
       snprintf(buf, sizeof buf, "{\"ok\":true,\"pumpOn\":true,\"seconds\":%.1f,\"ml\":%.0f}",
-               effektiv / 1000.0f, effektiv / 1000.0f * ML_PER_SECOND);
+               effektiv / 1000.0f, effektiv / 1000.0f * hwMlPerSecond());
       sendJson(server, 200, buf);
       break;
     }
@@ -264,6 +303,220 @@ static void handleWater(WebServer &server) {
     default:
       sendError(server, 409, "Tank ist leer");
   }
+}
+
+// ---------- Admin-Modus (v1.2, Vertrag: docs/api.md) ----------
+// PIN und Token werden NIE ausgegeben oder protokolliert (weder seriell noch in Antworten, außer dem neuen Token im Login).
+static void fillRandom(uint8_t *buf, size_t n) {
+  for (size_t i = 0; i < n; i += 4) {
+    uint32_t r = esp_random();   // echter Zufall, solange das WLAN-Funkmodul läuft (Hotspot ist an)
+    for (size_t j = 0; j < 4 && i + j < n; j++) buf[i + j] = (uint8_t)(r >> (8 * j));
+  }
+}
+
+static adminauth::Auth adminAuth(fillRandom);
+
+// Prüft den Header X-Admin-Token. true = gültig (Restgültigkeit in *expiresInS), sonst wurde schon 401 gesendet.
+static bool requireAdmin(WebServer &server, uint32_t *expiresInS) {
+  String token = server.header("X-Admin-Token");
+  uint32_t rest = token.length() <= 64 ? adminAuth.check(token.c_str(), token.length(), millis()) : 0;
+  if (rest == 0) { sendError(server, 401, "Admin-Anmeldung nötig"); return false; }
+  if (expiresInS) *expiresInS = rest;
+  return true;
+}
+
+static String adminStateJson(uint32_t expiresInS) {
+  const sim::Sim &sm = hwSim();
+  sim::Calibration c = hwGetCalibration();
+  char buf[160];
+  String j;
+  j.reserve(800);
+  j += "{\"expiresInS\":" + String(expiresInS);
+  int lokal = hwRealLocalMinutes();
+  snprintf(buf, sizeof buf, ",\"real\":{\"moisturePct\":%d,\"rawMoisture\":%d,\"tankMl\":%.1f,\"tankPct\":%d,\"tempC\":%.1f,\"health\":%d",
+           hwRealMoisturePct(), hwRealMoistureRaw(), hwRealTankMl(), hwRealTankPct(), hwRealTempC(), hwRealHealth());
+  j += buf;
+  j += String(",\"timeSet\":") + (lokal >= 0 ? "true" : "false") + ",\"localMinutes\":" + (lokal >= 0 ? String(lokal) : String("null")) + "}";
+  j += String(",\"sim\":{\"active\":") + (sm.active() ? "true" : "false") + ",\"fields\":" + simFieldsJson();
+  j += ",\"moisturePct\":" + (sm.hasMoisture ? String(sm.moisturePct) : String("null"));
+  j += ",\"tankMl\":" + (sm.hasTank ? String(sm.tankMl, 1) : String("null"));
+  j += ",\"tempC\":" + (sm.hasTemp ? String(sm.tempC, 1) : String("null"));
+  j += ",\"health\":" + (sm.hasHealth ? String(sm.health) : String("null"));
+  j += String(",\"sensorOffline\":") + (sm.sensorOffline ? "true" : "false");
+  j += ",\"localMinutes\":" + (sm.hasTime ? String(sm.localMinutes) : String("null")) + "}";
+  snprintf(buf, sizeof buf, ",\"config\":{\"moistureDryRaw\":%d,\"moistureWetRaw\":%d,\"mlPerSecond\":%.1f,\"ledMaxMa\":%d,\"waterThresholdPct\":%d}",
+           c.dryRaw, c.wetRaw, c.mlPerSecond, c.ledMaxMa, c.thresholdPct);
+  j += buf;
+  j += String(",\"autoWaterBlocked\":") + (hwAutoWaterBlocked() ? "true" : "false") + "}";
+  return j;
+}
+
+static void handleAdminLogin(WebServer &server) {
+  if (!methodOk(server, HTTP_POST)) return;
+  String body;
+  if (!readBody(server, body)) return;
+  char pin[40];
+  size_t laenge = 0;
+  if (!jsonLooksLikeObject(body) || !jsonStringAt(jsonFindValue(body.c_str(), "pin"), pin, sizeof pin, &laenge)) {
+    sendError(server, 400, "pin muss ein Text sein");
+    return;
+  }
+  // Zu lange Eingaben (mehr als der Puffer) werden auf die Pufferlänge gekürzt: sie sind länger als jede PIN und scheitern in jedem Fall
+  size_t pruefLaenge = laenge < sizeof pin ? laenge : sizeof pin - 1;
+  adminauth::LoginResult r = adminAuth.login(pin, pruefLaenge, ADMIN_PIN, millis());
+  memset(pin, 0, sizeof pin);
+  switch (r.status) {
+    case adminauth::LOGIN_OK:
+      Serial.println("Admin: Login");
+      sendJson(server, 200, String("{\"ok\":true,\"token\":\"") + r.token + "\",\"expiresInS\":" + r.expiresInS + "}");
+      break;
+    case adminauth::LOGIN_LOCKED: {
+      Serial.println("Admin: Login gesperrt");
+      server.sendHeader("Retry-After", String(r.retryAfterS));
+      sendJson(server, 423, String("{\"ok\":false,\"error\":\"Zu viele Fehlversuche, bitte warten\",\"retryAfterS\":") + r.retryAfterS + "}");
+      break;
+    }
+    default:
+      Serial.println("Admin: falsche PIN");
+      sendJson(server, 401, String("{\"ok\":false,\"error\":\"Falsche PIN\",\"attemptsLeft\":") + r.attemptsLeft + "}");
+  }
+}
+
+static void handleAdminLogout(WebServer &server) {
+  if (!methodOk(server, HTTP_POST)) return;
+  if (!requireAdmin(server, nullptr)) return;
+  String token = server.header("X-Admin-Token");
+  adminAuth.logout(token.c_str(), token.length(), millis());
+  sendJson(server, 200, "{\"ok\":true}");
+}
+
+static void handleAdminState(WebServer &server) {
+  if (!methodOk(server, HTTP_GET)) return;
+  uint32_t rest;
+  if (!requireAdmin(server, &rest)) return;
+  sendJson(server, 200, adminStateJson(rest));
+}
+
+// Liest einen Zahlenwert, `null` = zurück auf echt. Rückgabe false bei falschem Typ.
+static bool simNumber(const char *body, const char *key, sim::FieldOp &op, double &wert) {
+  const char *p = jsonFindValue(body, key);
+  if (!p) return true;
+  if (jsonNullAt(p)) { op = sim::OP_CLEAR; return true; }
+  if (!jsonNumberAt(p, &wert, 1e9)) return false;
+  op = sim::OP_SET;
+  return true;
+}
+
+static void handleAdminSim(WebServer &server) {
+  if (!methodOk(server, HTTP_POST)) return;
+  uint32_t rest;
+  if (!requireAdmin(server, &rest)) return;
+  String body;
+  if (!readBody(server, body)) return;
+  if (!jsonLooksLikeObject(body)) { sendError(server, 400, "Ungültiger oder fehlender JSON-Body"); return; }
+  sim::SimPatch pt;   // erst alles lesen, dann anwenden: bei einem Fehler ändert sich nichts
+  const char *b = body.c_str();
+  if (!simNumber(b, "moisturePct", pt.opMoisture, pt.moisturePct) || !simNumber(b, "tankMl", pt.opTank, pt.tankMl) ||
+      !simNumber(b, "tempC", pt.opTemp, pt.tempC) || !simNumber(b, "health", pt.opHealth, pt.health) ||
+      !simNumber(b, "localMinutes", pt.opTime, pt.localMinutes)) {
+    sendError(server, 400, "Falscher Typ: Werte müssen Zahlen oder null sein");
+    return;
+  }
+  const char *p = jsonFindValue(b, "sensorOffline");
+  if (p) {
+    bool v;
+    if (jsonNullAt(p)) pt.opOffline = sim::OP_CLEAR;
+    else if (jsonBoolAt(p, &v)) pt.opOffline = v ? sim::OP_SET : sim::OP_CLEAR;
+    else { sendError(server, 400, "sensorOffline muss true, false oder null sein"); return; }
+  }
+  hwSimPatch(pt);
+  sendJson(server, 200, adminStateJson(rest));
+}
+
+static void handleAdminEvent(WebServer &server) {
+  if (!methodOk(server, HTTP_POST)) return;
+  uint32_t rest;
+  if (!requireAdmin(server, &rest)) return;
+  String body;
+  if (!readBody(server, body)) return;
+  char name[24];
+  size_t laenge = 0;
+  sim::Preset preset;
+  if (!jsonLooksLikeObject(body) || !jsonStringAt(jsonFindValue(body.c_str(), "name"), name, sizeof name, &laenge) ||
+      laenge >= sizeof name || !sim::presetFromName(name, laenge, &preset)) {
+    sendError(server, 400, "name muss eines von tank_warning, tank_empty, thirsty, critical, stable, watered, notify_test, sensor_offline sein");
+    return;
+  }
+  hwAdminEvent(preset);
+  sendJson(server, 200, adminStateJson(rest));
+}
+
+static void handleAdminConfig(WebServer &server) {
+  if (!methodOk(server, HTTP_POST)) return;
+  uint32_t rest;
+  if (!requireAdmin(server, &rest)) return;
+  String body;
+  if (!readBody(server, body)) return;
+  if (!jsonLooksLikeObject(body)) { sendError(server, 400, "Ungültiger oder fehlender JSON-Body"); return; }
+  sim::CalPatch pt;
+  const char *b = body.c_str();
+  struct { const char *key; bool *has; double *val; } felder[] = {
+    { "moistureDryRaw", &pt.hasDry, &pt.dry }, { "moistureWetRaw", &pt.hasWet, &pt.wet }, { "mlPerSecond", &pt.hasMl, &pt.ml },
+    { "ledMaxMa", &pt.hasLed, &pt.led }, { "waterThresholdPct", &pt.hasThr, &pt.thr },
+  };
+  for (const auto &f : felder) {
+    const char *p = jsonFindValue(b, f.key);
+    if (!p) continue;
+    if (!jsonNumberAt(p, f.val, 1e9)) { sendError(server, 400, "Falscher Typ: Kalibrierwerte müssen Zahlen sein"); return; }
+    *f.has = true;
+  }
+  if (!hwApplyCalibration(pt)) {
+    sendError(server, 400, "moistureDryRaw muss mindestens 200 über moistureWetRaw liegen");
+    return;
+  }
+  sendJson(server, 200, adminStateJson(rest));
+}
+
+static void handleAdminReset(WebServer &server) {
+  if (!methodOk(server, HTTP_POST)) return;
+  uint32_t rest;
+  if (!requireAdmin(server, &rest)) return;
+  String body;
+  if (!readBody(server, body)) return;
+  body.trim();
+  bool simZurueck = true, konfigZurueck = true;   // Standard: all
+  if (body.length() > 0) {
+    if (!jsonLooksLikeObject(body)) { sendError(server, 400, "Ungültiger JSON-Body"); return; }
+    const char *p = jsonFindValue(body.c_str(), "scope");
+    if (p) {
+      char scope[12];
+      size_t laenge = 0;
+      if (!jsonStringAt(p, scope, sizeof scope, &laenge) || laenge >= sizeof scope) { sendError(server, 400, "scope muss sim, config oder all sein"); return; }
+      if (strcmp(scope, "sim") == 0) konfigZurueck = false;
+      else if (strcmp(scope, "config") == 0) simZurueck = false;
+      else if (strcmp(scope, "all") != 0) { sendError(server, 400, "scope muss sim, config oder all sein"); return; }
+    }
+  }
+  if (simZurueck) hwSimClear();
+  if (konfigZurueck) hwResetConfig();
+  Serial.printf("Admin: Reset (%s%s)\n", simZurueck ? "sim" : "", konfigZurueck ? (simZurueck ? "+config" : "config") : "");
+  sendJson(server, 200, adminStateJson(rest));
+}
+
+static void handleAdminTankFill(WebServer &server) {
+  if (!methodOk(server, HTTP_POST)) return;
+  uint32_t rest;
+  if (!requireAdmin(server, &rest)) return;
+  hwAdminTankFill();
+  sendJson(server, 200, adminStateJson(rest));
+}
+
+static void handleAdminLedTest(WebServer &server) {
+  if (!methodOk(server, HTTP_POST)) return;
+  if (!requireAdmin(server, nullptr)) return;
+  int rest = 0;
+  if (!hwLedTest(&rest)) { sendError(server, 409, "Pumpe läuft"); return; }
+  sendJson(server, 200, String("{\"ok\":true,\"durationS\":") + rest + "}");
 }
 
 static void handleWaterStop(WebServer &server) {
@@ -288,12 +541,24 @@ void apiRegister(WebServer &server) {
   server.on("/api/water", HTTP_ANY, [&server]() { handleWater(server); });
   server.on("/api/water/stop", HTTP_ANY, [&server]() { handleWaterStop(server); });
   server.on("/api/tank/refill", HTTP_ANY, [&server]() { handleRefill(server); });
+  // Admin-Modus (v1.2): verlangt den Header X-Admin-Token, den der WebServer dafür einsammeln muss
+  static const char *kopfzeilen[] = { "X-Admin-Token" };
+  server.collectHeaders(kopfzeilen, 1);
+  server.on("/api/admin/login", HTTP_ANY, [&server]() { handleAdminLogin(server); });
+  server.on("/api/admin/logout", HTTP_ANY, [&server]() { handleAdminLogout(server); });
+  server.on("/api/admin/state", HTTP_ANY, [&server]() { handleAdminState(server); });
+  server.on("/api/admin/sim", HTTP_ANY, [&server]() { handleAdminSim(server); });
+  server.on("/api/admin/event", HTTP_ANY, [&server]() { handleAdminEvent(server); });
+  server.on("/api/admin/config", HTTP_ANY, [&server]() { handleAdminConfig(server); });
+  server.on("/api/admin/reset", HTTP_ANY, [&server]() { handleAdminReset(server); });
+  server.on("/api/admin/tank/fill", HTTP_ANY, [&server]() { handleAdminTankFill(server); });
+  server.on("/api/admin/led-test", HTTP_ANY, [&server]() { handleAdminLedTest(server); });
 }
 
 // CORS-Preflight (nur für die Entwicklung mit getrenntem Vite-Server)
 void apiPreflight(WebServer &server) {
   server.sendHeader("Access-Control-Allow-Origin", "*");
   server.sendHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
-  server.sendHeader("Access-Control-Allow-Headers", "Content-Type");
+  server.sendHeader("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token");
   server.send(204);
 }

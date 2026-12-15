@@ -13,7 +13,15 @@ static CRGB stab[STAEBE];   // alle Stäbe hängen parallel an D8 und zeigen sta
 static Preferences speicher;
 
 static Settings settings;
-static float tankMl;
+static float tankMl;                // ECHTER (berechneter) Tank; die Anzeige nutzt hwTankMl() (ggf. simuliert)
+
+// Admin-Modus: Simulation (nur RAM), Kalibrierung (Preferences), Mitteilung, LED-Test
+static sim::Sim simState;
+static sim::Calibration cal = { SENSOR_TROCKEN, SENSOR_NASS, ML_PER_SECOND, sim::LED_MA_HARD_MAX, GIESSEN_UNTER };
+static sim::Notice notice;
+static bool ledTestAktiv = false;
+static unsigned long ledTestStart = 0;
+static unsigned long blitzBis = 0;   // kurzes weißes Aufblitzen (Preset notify_test)
 static int feuchte = 100;      // Prozent
 static int feuchteRoh = 0;
 
@@ -82,9 +90,11 @@ static int messeFeuchteEinmalBlockierend() {  // nur für setup()
   return summe / 20;
 }
 
+static void berechneFeuchte() { feuchte = logic::moisturePctFromRaw(feuchteRoh, cal.dryRaw, cal.wetRaw); }
+
 static void setzeFeuchteAusRoh(int roh) {
   feuchteRoh = roh;
-  feuchte = constrain(map(roh, SENSOR_TROCKEN, SENSOR_NASS, 0, 100), 0, 100);
+  berechneFeuchte();
   Serial.printf("Rohwert %d  Feuchte %d %%  Tank (berechnet) %.0f ml\n", roh, feuchte, tankMl);
 }
 
@@ -122,8 +132,9 @@ static void pumpeBeenden() {
   unsigned long jetzt = millis();
   unsigned long gelaufen = jetzt - pumpeStart;
   if (gelaufen > pumpeDauer) gelaufen = pumpeDauer;
-  float ml = gelaufen / 1000.0f * ML_PER_SECOND;
+  float ml = gelaufen / 1000.0f * cal.mlPerSecond;
   tankMl = max(0.0f, tankMl - ml);
+  if (simState.hasTank) simState.tankMl = max(0.0f, simState.tankMl - ml);   // simulierter Tank sinkt mit
   speichereTank();
   // Bei vorzeitigem Stopp nur die tatsächlich geflossene Menge auf das Budget anrechnen
   if (pumpeBudgetAbgebucht > ml) budgetMl = min(WATER_BUDGET_ML, budgetMl + (pumpeBudgetAbgebucht - ml));
@@ -147,7 +158,8 @@ static void budgetAktualisieren() {
   budgetStand = jetzt;
 }
 
-unsigned long hwPortionMs() { return logic::portionMs(PORTION_ML, ML_PER_SECOND, MAX_PUMPZEIT_MS); }
+unsigned long hwPortionMs() { return logic::portionMs(PORTION_ML, cal.mlPerSecond, MAX_PUMPZEIT_MS); }
+float hwMlPerSecond() { return cal.mlPerSecond; }
 
 unsigned long hwWaterLockS() {
   budgetAktualisieren();
@@ -157,13 +169,16 @@ unsigned long hwWaterLockS() {
 
 PumpResult hwPumpStart(unsigned long ms, WaterSource quelle, unsigned long *effectiveMs) {
   if (pumpeAn) return PUMP_RUNNING;          // nie verlängern: sonst ließe sich die Pumpe mit vielen Aufrufen dauerlaufen
-  if (tankMl <= 0) return PUMP_TANK_EMPTY;   // Trockenlauf vermeiden
+  // Trockenlauf vermeiden: es zählt der kleinere von echtem und simuliertem Tank (ein simulierter Tank kann das Gießen
+  // nur zusätzlich sperren, nie freigeben)
+  float tankGrenze = simState.hasTank ? min(tankMl, simState.tankMl) : tankMl;
+  if (tankGrenze <= 0) return PUMP_TANK_EMPTY;
   if (ms > MAX_PUMPZEIT_MS) ms = MAX_PUMPZEIT_MS;
-  unsigned long tankMs = (unsigned long)(tankMl / ML_PER_SECOND * 1000);
+  unsigned long tankMs = (unsigned long)(tankGrenze / cal.mlPerSecond * 1000);
   if (ms > tankMs) ms = tankMs;
   if (ms == 0) return PUMP_TANK_EMPTY;
   if (pauseAktiv && logic::msUntil(millis(), pauseBis) > 0) return PUMP_LOCKED;
-  float ml = ms / 1000.0f * ML_PER_SECOND;
+  float ml = ms / 1000.0f * cal.mlPerSecond;
   if (quelle != SRC_AUTO) {                  // Automatik hat ihre eigene Pause (PAUSE_MS)
     budgetAktualisieren();
     if (budgetMl < ml) return PUMP_LOCKED;
@@ -215,8 +230,10 @@ bool hwSetTime(double epochMs, int offsetMin) {
   return true;
 }
 
-bool hwTimeSet() { return zeitGesetzt; }
-int hwLocalMinutes() { return zeitGesetzt ? logic::localMinutesOf((int64_t)time(nullptr), utcOffsetMin) : -1; }
+int hwRealLocalMinutes() { return zeitGesetzt ? logic::localMinutesOf((int64_t)time(nullptr), utcOffsetMin) : -1; }
+// Wirksam: simulierte Uhrzeit (steht fest) oder echte
+bool hwTimeSet() { return simState.hasTime || zeitGesetzt; }
+int hwLocalMinutes() { return simState.hasTime ? simState.localMinutes : hwRealLocalMinutes(); }
 
 LightPlan hwGetLight() { return lichtPlan; }
 
@@ -228,14 +245,14 @@ void hwSetLight(const LightPlan &p) {
 }
 
 bool hwLightOn() {
-  return logic::lightPhaseOn(lichtPlan.enabled, zeitGesetzt, hwLocalMinutes(), lichtPlan.fromMin, lichtPlan.toMin);
+  return logic::lightPhaseOn(lichtPlan.enabled, hwTimeSet(), hwLocalMinutes(), lichtPlan.fromMin, lichtPlan.toMin);
 }
 
 // ---------- Kurzzeitverlauf ----------
 static void verlaufUpdate() {
   unsigned long jetzt = millis();
   if (verlaufHatPunkt && jetzt - letzterVerlaufspunkt < HISTORY_INTERVAL_MS) return;
-  feuchteVerlauf.push((uint8_t)constrain(feuchte, 0, 100));
+  feuchteVerlauf.push((uint8_t)constrain(hwMoisturePct(), 0, 100));
   letzterVerlaufspunkt = jetzt;
   verlaufHatPunkt = true;
 }
@@ -251,16 +268,24 @@ void hwTankRefill() {
   anzeigeBis = millis() + 5000;
 }
 
-float hwTankMl() { return tankMl; }
-int hwTankPct() { return clampInt((int)lroundf(tankMl * 100.0f / TANK_ML), 0, 100); }
-int hwMoisturePct() { return feuchte; }
-int hwMoistureRaw() { return feuchteRoh; }
-float hwChipTempC() { return temperatureRead(); }
+// Wirksame Werte (Simulation überschreibt echte); die echten bleiben über hwReal*() erreichbar
+float hwRealTankMl() { return tankMl; }
+int hwRealTankPct() { return clampInt((int)lroundf(tankMl * 100.0f / TANK_ML), 0, 100); }
+int hwRealMoisturePct() { return feuchte; }
+int hwRealMoistureRaw() { return feuchteRoh; }
+float hwRealTempC() { return temperatureRead(); }
+int hwRealHealth() { return logic::healthOf(feuchte, settings.moisture.value, hwRealTankPct()); }
+
+float hwTankMl() { return simState.hasTank ? simState.tankMl : tankMl; }
+int hwTankPct() { return clampInt((int)lroundf(hwTankMl() * 100.0f / TANK_ML), 0, 100); }
+int hwMoisturePct() { return simState.hasMoisture ? simState.moisturePct : feuchte; }
+int hwMoistureRaw() { return simState.sensorOffline ? 0 : feuchteRoh; }
+bool hwMoistureValid() { return !simState.sensorOffline; }
+float hwChipTempC() { return simState.hasTemp ? simState.tempC : temperatureRead(); }
 
 int hwHealth() {
-  int ziel = max(1, settings.moisture.value);
-  int feuchteScore = min(100, feuchte * 100 / ziel);   // Sollwert erreicht = 100
-  return clampInt((int)lroundf(0.7f * feuchteScore + 0.3f * hwTankPct()), 0, 100);
+  if (simState.hasHealth) return simState.health;
+  return logic::healthOf(hwMoisturePct(), settings.moisture.value, hwTankPct());
 }
 
 // ---------- Einstellungen ----------
@@ -278,10 +303,121 @@ void hwApplySettings(const Settings &s) {
   if (geaendert) speichereEinstellungen();
 }
 
+// ---------- Admin-Modus (v1.2) ----------
+static void speichereKalibrierung() {
+  speicher.putUShort("cdry", cal.dryRaw);
+  speicher.putUShort("cwet", cal.wetRaw);
+  speicher.putFloat("mlps", cal.mlPerSecond);
+  speicher.putUShort("ledma", cal.ledMaxMa);
+}
+
+static void ladeKalibrierung() {
+  sim::CalPatch p;
+  p.hasDry = p.hasWet = p.hasMl = p.hasLed = true;
+  p.dry = speicher.getUShort("cdry", SENSOR_TROCKEN);
+  p.wet = speicher.getUShort("cwet", SENSOR_NASS);
+  p.ml = speicher.getFloat("mlps", ML_PER_SECOND);
+  p.led = speicher.getUShort("ledma", sim::LED_MA_HARD_MAX);
+  sim::Calibration neu = { SENSOR_TROCKEN, SENSOR_NASS, ML_PER_SECOND, sim::LED_MA_HARD_MAX, settings.moisture.value };
+  if (sim::applyCalPatch(neu, p)) cal = neu;   // ungültig gespeichert (z. B. beschädigt): Werkseinstellung
+  cal.thresholdPct = settings.moisture.value;
+}
+
+const sim::Sim &hwSim() { return simState; }
+void hwSimPatch(const sim::SimPatch &p) { sim::applyPatch(simState, p, TANK_ML); }
+void hwSimClear() { simState.clear(); }
+bool hwAutoWaterBlocked() { return simState.active(); }
+
+void hwAdminEvent(sim::Preset p) {
+  sim::applyPreset(simState, p, settings.moisture.value, TANK_ML);
+  unsigned long jetzt = millis();
+  notice.fire(p, jetzt);
+  if (p == sim::P_WATERED) anzeigeBis = jetzt + 5000;      // wie nach echtem Gießen: 5 s Füllstand (Pumpe läuft NICHT)
+  if (p == sim::P_NOTIFY_TEST) blitzBis = jetzt + 1500;
+  Serial.printf("Admin: Ereignis %s\n", sim::presetName(p));
+}
+
+bool hwNotice(uint32_t *seq, sim::Preset *kind) {
+  if (!notice.fresh(millis())) return false;
+  if (seq) *seq = notice.seq;
+  if (kind) *kind = notice.kind;
+  return true;
+}
+
+void hwAdminTankFill() {
+  hwTankRefill();
+  if (simState.hasTank) simState.tankMl = TANK_ML;
+}
+
+sim::Calibration hwGetCalibration() {
+  sim::Calibration c = cal;
+  c.thresholdPct = settings.moisture.value;
+  return c;
+}
+
+bool hwApplyCalibration(const sim::CalPatch &p) {
+  sim::Calibration neu = hwGetCalibration();
+  if (!sim::applyCalPatch(neu, p)) return false;
+  cal = neu;
+  if (neu.thresholdPct != settings.moisture.value) {   // Gießschwelle = settings.moisture.value
+    settings.moisture.value = neu.thresholdPct;
+    speichereEinstellungen();
+  }
+  speichereKalibrierung();
+  FastLED.setMaxPowerInVoltsAndMilliamps(5, cal.ledMaxMa);   // nie über 500 mA (sim::LED_MA_HARD_MAX)
+  berechneFeuchte();   // neue Kalibrierung gilt sofort für den letzten Rohwert
+  return true;
+}
+
+void hwResetConfig() {
+  cal = { SENSOR_TROCKEN, SENSOR_NASS, ML_PER_SECOND, sim::LED_MA_HARD_MAX, GIESSEN_UNTER };
+  speichereKalibrierung();
+  FastLED.setMaxPowerInVoltsAndMilliamps(5, cal.ledMaxMa);
+  berechneFeuchte();
+  Settings werks;
+  werks.rimlight = { DEFAULT_RIMLIGHT, true };
+  werks.moisture = { DEFAULT_MOISTURE, true };
+  werks.temperature = { DEFAULT_TEMPERATURE, true };
+  hwApplySettings(werks);
+  hwSetLight({ true, DEFAULT_LIGHT_FROM_MIN, DEFAULT_LIGHT_TO_MIN });
+}
+
+bool hwLedTest(int *remainingS) {
+  if (pumpeAn) return false;
+  unsigned long jetzt = millis();
+  if (!ledTestAktiv || jetzt - ledTestStart >= LED_TEST_MS) {   // läuft schon ein Test, nicht neu starten
+    ledTestAktiv = true;
+    ledTestStart = jetzt;
+  }
+  unsigned long rest = LED_TEST_MS - (jetzt - ledTestStart);
+  if (remainingS) *remainingS = (int)((rest + 999) / 1000);
+  return true;
+}
+
 // ---------- LEDs ----------
 static void zeigeFuellstand() {
-  int n = ceil(RING * tankMl / TANK_ML);
+  int n = ceil(RING * hwTankMl() / TANK_ML);
   for (int i = 0; i < RING; i++) led[i] = i < n ? CRGB(0, 60, 255) : CRGB(8, 8, 8);
+}
+
+// Admin-LED-Test: 5 Schritte à 1 s (rot, grün, blau, warmweiß, Regenbogen), Ring und Stäbe, nicht blockierend
+static void zeigeLedTest(unsigned long jetzt) {
+  unsigned long vergangen = jetzt - ledTestStart;
+  int schritt = (int)(vergangen / (LED_TEST_MS / 5));
+  CRGB f;
+  switch (schritt) {
+    case 0: f = CRGB(255, 0, 0); break;
+    case 1: f = CRGB(0, 255, 0); break;
+    case 2: f = CRGB(0, 0, 255); break;
+    case 3: f = CRGB(255, 180, 80); break;
+    default: f = CHSV((uint8_t)(vergangen / 8), 255, 255); break;
+  }
+  if (schritt >= 4) {
+    for (int i = 0; i < RING; i++) led[i] = CHSV((uint8_t)(vergangen / 8 + i * 255 / RING), 255, 255);
+  } else {
+    fill_solid(led, RING, f);
+  }
+  fill_solid(stab, STAEBE, f);
 }
 
 static void lichtUpdate() {
@@ -289,28 +425,48 @@ static void lichtUpdate() {
   if (jetzt - letztesLicht < 20) return;   // ca. 50 Bilder/s
   letztesLicht = jetzt;
 
+  // LED-Test endet nach LED_TEST_MS und sofort, wenn die Pumpe läuft (Pumpe und volle LEDs nie gleichzeitig)
+  if (ledTestAktiv && (pumpeAn || jetzt - ledTestStart >= LED_TEST_MS)) ledTestAktiv = false;
+
   // Ring = Tank-/Statusanzeige mit fester Helligkeit; rimlight.value regelt nur die Leuchtstäbe (Farbe vorskaliert).
   // Leuchtstäbe: rimlight.auto = Lichtplan, sonst dauerhaft an (value 0 = aus).
   int ringHell = RING_BRIGHTNESS;
   if (pumpeAn && ringHell > LED_BRIGHTNESS_PUMPE) ringHell = LED_BRIGHTNESS_PUMPE;  // nie Pumpe + volle Helligkeit
+  if (ledTestAktiv && ringHell > LED_BRIGHTNESS_TEST) ringHell = LED_BRIGHTNESS_TEST;
   FastLED.setBrightness(ringHell);
+
+  if (ledTestAktiv) {
+    zeigeLedTest(jetzt);
+    FastLED.show();
+    return;
+  }
+
   bool staebeAn = !settings.rimlight.autoMode || hwLightOn();
   uint8_t staebeHell = staebeAn ? (uint8_t)(settings.rimlight.value * 255 / 100) : 0;
 
-  bool leer = tankMl < PORTION_ML;
+  // Die Anzeige folgt den wirksamen (ggf. simulierten) Werten, damit Ereignisse am Gerät sichtbar sind.
+  float tankAnzeige = hwTankMl();
+  bool leer = tankAnzeige < PORTION_ML;
   if (pumpeAn) {
     fadeToBlackBy(led, RING, 60);   // blaues Lauflicht, solange die Pumpe läuft
     led[(jetzt / 50) % RING] = CRGB(0, 120, 255);
     fill_solid(stab, STAEBE, CRGB(0, 40, 120));
     nscale8(stab, STAEBE, staebeHell);
   } else {
-    if (jetzt < anzeigeBis) {
+    if (jetzt < blitzBis) {
+      fill_solid(led, RING, CRGB(120, 120, 120));   // Preset notify_test: kurzes Aufblitzen
+    } else if (jetzt < anzeigeBis) {
       zeigeFuellstand();
     } else {
-      CRGB f = leer ? CRGB(255, 0, 0)                              // Tank leer
-             : feuchte < settings.moisture.value ? CRGB(255, 110, 0)  // Erde trocken
-             : CRGB(0, 180, 40);                                   // alles gut
-      f.nscale8(beatsin8(leer ? 40 : 10, 60, 200));
+      bool trocken = hwMoistureValid() && hwMoisturePct() < settings.moisture.value;
+      CRGB f;
+      uint8_t takt = 10;
+      if (leer) { f = CRGB(255, 0, 0); takt = 40; }                         // Tank leer
+      else if (!hwMoistureValid()) { f = CRGB(160, 0, 255); takt = 20; }    // Sensor offline (violett)
+      else if (trocken) { f = CRGB(255, 110, 0); if (hwHealth() < 40) takt = 40; }   // Erde trocken (kritisch: schneller)
+      else if (hwTankPct() < 30) f = CRGB(255, 190, 0);                     // Tank fast leer (gelb)
+      else f = CRGB(0, 180, 40);                                            // alles gut
+      f.nscale8(beatsin8(takt, 60, 200));
       fill_solid(led, RING, f);
     }
     fill_solid(stab, STAEBE, CRGB(200, 120, 50));   // warmes Licht
@@ -340,10 +496,12 @@ static void tasterUpdate() {
 }
 
 // ---------- Automatik ----------
+// Sicherheitsregel: Im Sim-Modus gießt die Automatik NIE (logic::autoWaterAllowed), und sie entscheidet nur nach den
+// ECHTEN Werten (feuchte, tankMl), nie nach simulierten.
 static void automatikUpdate() {
-  if (!settings.moisture.autoMode || pumpeAn) return;
   bool pauseVorbei = !schonGegossen || millis() - letztesGiessen > PAUSE_MS;
-  if (feuchte < settings.moisture.value && pauseVorbei && millis() > 10000 && tankMl >= PORTION_ML) {
+  if (logic::autoWaterAllowed(simState.active(), settings.moisture.autoMode, pumpeAn, feuchte, settings.moisture.value,
+                              pauseVorbei, millis(), tankMl, PORTION_ML)) {
     hwPumpStart(hwPortionMs(), SRC_AUTO, nullptr);
   }
 }
@@ -361,7 +519,7 @@ void hwBegin() {
 
   FastLED.addLeds<WS2812B, PIN_RING, GRB>(led, RING);
   FastLED.addLeds<WS2812B, PIN_STAEBE, GRB>(stab, STAEBE);   // runde WS2812B-Module (GRB). Mit PL9823: RGB
-  FastLED.setMaxPowerInVoltsAndMilliamps(5, 500);
+  FastLED.setMaxPowerInVoltsAndMilliamps(5, sim::LED_MA_HARD_MAX);
 
   speicher.begin("topf", false);
   tankMl = constrain(speicher.getFloat("tank", TANK_ML), 0.0f, TANK_ML);
@@ -373,6 +531,8 @@ void hwBegin() {
   lichtPlan.fromMin = logic::clampInt(speicher.getUShort("lif", DEFAULT_LIGHT_FROM_MIN), 0, 1439);
   lichtPlan.toMin = logic::clampInt(speicher.getUShort("lit", DEFAULT_LIGHT_TO_MIN), 0, 1439);
 
+  ladeKalibrierung();   // nach den Einstellungen (Gießschwelle = settings.moisture.value)
+  FastLED.setMaxPowerInVoltsAndMilliamps(5, cal.ledMaxMa);
   setzeFeuchteAusRoh(messeFeuchteEinmalBlockierend());
   verlaufUpdate();   // erster Verlaufspunkt direkt nach dem Start
 }

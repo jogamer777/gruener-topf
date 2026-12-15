@@ -26,6 +26,32 @@ export interface LightPlan {
 /** Teilmenge für POST /api/light. */
 export type LightPatch = Partial<Pick<LightPlan, 'enabled' | 'fromMin' | 'toMin'>>
 
+/** Faktoren, die der Admin-Modus simulieren kann (v1.2). */
+export type SimField = 'moisturePct' | 'tankMl' | 'tempC' | 'health' | 'sensorOffline' | 'localMinutes'
+
+/** `sim` in GET /api/state (v1.2): ist mindestens ein Faktor simuliert? */
+export interface SimInfo {
+  active: boolean
+  fields: SimField[]
+}
+
+/** Namen der Ereignis-Presets (POST /api/admin/event); zugleich `kind` einer Mitteilung. */
+export type AdminEventName =
+  | 'tank_warning'
+  | 'tank_empty'
+  | 'thirsty'
+  | 'critical'
+  | 'stable'
+  | 'watered'
+  | 'notify_test'
+  | 'sensor_offline'
+
+/** Mitteilung für die App (v1.2): `seq` steigt bei jedem Ereignis, ca. 20 s lang sichtbar. */
+export interface Notice {
+  seq: number
+  kind: AdminEventName
+}
+
 export interface TopfState {
   fw: string
   uptimeS: number
@@ -53,6 +79,12 @@ export interface TopfState {
   localMinutes: number | null
   light: LightPlan
   settings: Settings
+  /** (v1.2) `false` = Bodenfeuchte nicht verwertbar (simulierter Sensor-Ausfall); `moisturePct` bleibt eine Zahl. */
+  moistureValid: boolean
+  /** (v1.2) Simulation aktiv? Die Werte oben sind dann die simulierten. */
+  sim: SimInfo
+  /** (v1.2) Jüngstes Ereignis (höchstens ca. 20 s lang), sonst null. Einmal je `seq` anzeigen. */
+  notice: Notice | null
 }
 
 export interface WaterResult {
@@ -77,13 +109,72 @@ export interface HistoryResponse {
   waterings: { agoMin: number; ml: number; source: WaterSource }[]
 }
 
-/** Body für POST /api/time (Platzhalter, Vertrag folgt von Agent F). */
+/** Body für POST /api/time. */
 export interface TimePayload {
   /** Millisekunden seit 1970-01-01 UTC */
   epochMs: number
   /** Abweichung der Handy-Zeitzone von UTC in Minuten (Mitteleuropa Winter: 60) */
   utcOffsetMin: number
 }
+
+/** Antwort von POST /api/admin/login (v1.2). */
+export interface AdminLoginResult {
+  ok: true
+  token: string
+  expiresInS: number
+}
+
+/** Teilmenge für POST /api/admin/sim; `null` = Faktor zurück auf echt. */
+export interface AdminSimPatch {
+  moisturePct?: number | null
+  tankMl?: number | null
+  tempC?: number | null
+  health?: number | null
+  sensorOffline?: boolean | null
+  localMinutes?: number | null
+}
+
+/** Teilmenge für POST /api/admin/config (Kalibrierung, in Preferences gespeichert). */
+export interface AdminConfig {
+  moistureDryRaw: number
+  moistureWetRaw: number
+  mlPerSecond: number
+  ledMaxMa: number
+  waterThresholdPct: number
+}
+
+export type AdminConfigPatch = Partial<AdminConfig>
+
+/** GET /api/admin/state und Antwort aller Admin-POSTs (außer login/logout/led-test). */
+export interface AdminState {
+  /** Restgültigkeit des Tokens in s. */
+  expiresInS: number
+  /** Echte Werte ohne Simulation. */
+  real: {
+    moisturePct: number
+    rawMoisture: number
+    tankMl: number
+    tankPct: number
+    tempC: number | null
+    health: number
+    timeSet: boolean
+    localMinutes: number | null
+  }
+  /** Simulierte Werte; `null` = Faktor ist echt. */
+  sim: SimInfo & {
+    moisturePct: number | null
+    tankMl: number | null
+    tempC: number | null
+    health: number | null
+    sensorOffline: boolean
+    localMinutes: number | null
+  }
+  config: AdminConfig
+  /** Automatisches Gießen ist gesperrt, solange `sim.active`. */
+  autoWaterBlocked: boolean
+}
+
+export type AdminResetScope = 'sim' | 'config' | 'all'
 
 export interface ApiError {
   ok: false
@@ -96,6 +187,38 @@ export const SETTING_LIMITS: Record<SettingKey, { min: number; max: number }> = 
   moisture: { min: 0, max: 100 },
   temperature: { min: 10, max: 35 },
 }
+
+/** Wertebereiche der Kalibrierung (Firmware klemmt genauso; `ledMaxMa` 500 ist die harte Obergrenze). */
+export const ADMIN_CONFIG_LIMITS: Record<keyof AdminConfig, { min: number; max: number }> = {
+  moistureDryRaw: { min: 0, max: 4095 },
+  moistureWetRaw: { min: 0, max: 4095 },
+  mlPerSecond: { min: 2, max: 20 },
+  ledMaxMa: { min: 50, max: 500 },
+  waterThresholdPct: { min: 0, max: 100 },
+}
+
+/** Werkseinstellung der Kalibrierung (wie `firmware/topf/config.h`). */
+export const ADMIN_CONFIG_DEFAULTS: AdminConfig = {
+  moistureDryRaw: 2800,
+  moistureWetRaw: 1300,
+  mlPerSecond: 10,
+  ledMaxMa: 500,
+  waterThresholdPct: 35,
+}
+
+/** `moistureDryRaw` muss mindestens so weit über `moistureWetRaw` liegen, sonst 400. */
+export const ADMIN_MIN_RAW_SPAN = 200
+
+/** Wertebereiche der Simulation (Firmware klemmt genauso; `tankMl` bis `tankCapacityMl`). */
+export const ADMIN_SIM_LIMITS = {
+  moisturePct: { min: 0, max: 100 },
+  tempC: { min: -10, max: 60 },
+  health: { min: 0, max: 100 },
+  localMinutes: { min: 0, max: 1439 },
+} as const
+
+/** Gültige PIN-Länge (Ziffern). */
+export const ADMIN_PIN_LENGTH = { min: 4, max: 8 } as const
 
 /** Maximale Gießdauer in Sekunden (Firmware begrenzt hart). */
 export const MAX_WATER_SECONDS = 10

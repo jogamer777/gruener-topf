@@ -45,7 +45,34 @@ Captive-Portal-Prüfpfade (`/generate_204`, `/gen_204`, `/hotspot-detect.html`, 
   **Kalibrieren:** Taster kurz (6 s pumpen), Menge in einem Messbecher auffangen, ml durch 6 teilen, Ergebnis als `ML_PER_SECOND` eintragen. Der Tank wird weiter nur berechnet (Laufzeit × `ML_PER_SECOND`), nicht gemessen; „Tank wieder voll“ per App oder Taster (2 s).
 - **Kurzzeitverlauf (RAM, `GET /api/history`):** Bodenfeuchte alle 5 min in einem Ringpuffer mit 48 Werten (48 Bytes, 4 h) und die letzten 8 Gießvorgänge (je 8 Bytes). Nach einem Neustart leer. Alles Längere sammelt die App in `localStorage` (siehe `docs/api.md`).
 - `health` = `round(0,7 · min(100, moisturePct · 100 / moisture.value) + 0,3 · tankPct)`.
-- Gespeichert wird in `Preferences` (Namespace `topf`): `tank` (Legacy-Schlüssel), `rl/rla`, `mo/moa`, `te/tea`, Lichtplan `lie/lif/lit`. **Nicht** gespeichert (nur RAM, bewusst, Flash-Verschleiß): Uhrzeit, Verlauf, Gießprotokoll, Gießbudget.
+- Gespeichert wird in `Preferences` (Namespace `topf`): `tank` (Legacy-Schlüssel), `rl/rla`, `mo/moa`, `te/tea`, Lichtplan `lie/lif/lit`, Kalibrierung (v1.2) `cdry`, `cwet`, `mlps`, `ledma` (Gießschwelle = `mo`). **Nicht** gespeichert (nur RAM, bewusst, Flash-Verschleiß): Uhrzeit, Verlauf, Gießprotokoll, Gießbudget, Admin-Simulation, Tokens, PIN-Sperre.
+
+## Admin-Modus und Sicherheit (v1.2, Firmware 0.3.0)
+
+Konzept: `docs/admin-modus.md`, Vertrag: `docs/api.md` (Abschnitt „Admin-Modus“). Dateien: `admin_auth.h` (PIN, Sperre, Tokens), `sim.h` (Simulation, Presets, Kalibrierungsgrenzen), `logic.h` (Bodenfeuchte aus Rohwert, Health, Auto-Gießen-Regel), Handler in `api.cpp`, Anwendung in `hardware.cpp`. Alles Rechnerische ist ohne Arduino gebaut und per Host-Test geprüft (`firmware/test/admin_test.cpp`).
+
+### Die ehrliche Sicherheitsbeschreibung
+
+- **Das WLAN ist offen, HTTP ist unverschlüsselt.** PIN und Token gehen im Klartext durch die Luft; wer im Funkbereich mitliest oder sich mit dem Hotspot verbindet, kann sie sehen. Die PIN ist ein **Demo-Schutz gegen versehentliches Verstellen** (Besucher, die „mal auf Admin tippen“), **kein** Schutz gegen Angreifer. Wer Admin-Rechte erlangt, kann Kalibrierung und Anzeige verstellen, aber **nicht** die Pumpen-Sicherheit aushebeln (siehe unten).
+- Ein Hotspot-Passwort (`AP_PASSWORD` in `config.local.h`, mindestens 8 Zeichen) verschlüsselt den Funkverkehr (WPA2) und ist die einzige echte Verbesserung; bewusst nicht Standard, weil die Vorführung ohne Eingabe funktionieren soll (Entscheidung steht aus).
+- **Die PIN steht nicht im Repo (öffentlich!).** Sie liegt in `firmware/topf/config.local.h` (gitignored). Einrichten:
+  ```bash
+  cp firmware/topf/config.local.h.example firmware/topf/config.local.h
+  # dann in config.local.h die PIN ändern (4–8 Ziffern) und neu kompilieren/flashen
+  ```
+  Fehlt die Datei, gilt die Standard-PIN `0000` und die Firmware gibt beim Start auf der seriellen Schnittstelle eine **Warnung** aus (ohne die PIN auszugeben). Eine ungültige PIN (nicht 4–8 Ziffern) bricht den Build per `static_assert` ab. Die PIN landet im Flash-Image des Geräts (nicht verschlüsselt); den Flash nicht weitergeben, wenn die PIN geheim bleiben soll.
+- **PIN-Prüfung:** Vergleich in konstanter Zeit (`constTimeEquals`, feste Vergleichslänge). Nach **3 Fehlversuchen** gilt eine Sperre von **30 s** für das ganze Gerät (der Zähler ist global, nicht je Client; die dritte falsche PIN antwortet schon mit `423`). Eine Sperre und der Zähler liegen im RAM, ein Neustart hebt sie auf (wer den Stecker ziehen kann, hat ohnehin physischen Zugriff).
+- **Token:** 16 Byte aus `esp_random()` (echter Zufall, solange das WLAN-Funkmodul läuft), als 32 Hex-Zeichen, nur im RAM, **30 min** ab Login gültig (feste Frist), höchstens **2 gleichzeitig** (ein dritter Login verdrängt den ältesten), Vergleich in konstanter Zeit. Der Header `X-Admin-Token` wird dafür vom `WebServer` gesammelt (`collectHeaders`).
+- **Keine Geheimnisse in Logs:** PIN und Token werden nie auf `Serial` ausgegeben. Es erscheinen nur Ereignisse wie „Admin: Login“, „falsche PIN“, „gesperrt“, „Ereignis tank_warning“.
+
+### Hardware-Sicherheit gilt unverändert auch im Admin-Modus
+
+- Pumpen-Zeitlimit **10 s** je Lauf, Failsafe-Timer, **Mindestpause 5 s**, **Gießbudget 240 ml / 10 min** und `409` bei leerem Tank gelten für jeden Aufruf. Es gibt **keinen** Admin-Endpunkt, der die Pumpe startet, verlängert oder diese Grenzen umgeht; die Presets (`watered` usw.) pumpen nie.
+- **Auto-Gießen ist im Sim-Modus gesperrt** (Sicherheitsregel): Solange irgendein Faktor simuliert ist (`sim.active`), gießt die Automatik nicht von selbst (`logic::autoWaterAllowed`, im Host-Test abgesichert). Hintergrund: Eine simulierte trockene Erde darf nie die echte Pumpe auslösen. Außerdem entscheidet die Automatik ohnehin nur nach **echten** Werten. Manuelles Gießen (App, Taster) bleibt mit allen Limits möglich. Nach `reset` (`sim`) arbeitet die Automatik wieder.
+- **Tank:** Für Laufzeit und Trockenlaufschutz zählt der **kleinere** von echtem (berechnetem) und simuliertem Tank. Ein simulierter Tank kann das Gießen nur sperren, nie freigeben. Beim Gießen sinkt auch der simulierte Tank mit.
+- **LED-Stromlimit:** FastLED `setMaxPowerInVoltsAndMilliamps(5, ledMaxMa)`; `ledMaxMa` ist über die Kalibrierung auf 50–**500** mA begrenzt (harte Obergrenze `LED_MA_HARD_MAX`), Standard 500. Der **LED-Test** (`POST /api/admin/led-test`) läuft nicht blockierend, höchstens 5 s (`static_assert` in `config.h`), mit 40 % Helligkeit, und endet sofort, sobald die Pumpe läuft; er startet nicht, solange sie läuft.
+- **Kalibrierung klemmt:** Trocken-/Nass-Rohwert 0–4095 mit mindestens 200 Abstand, `mlPerSecond` 2–20 (die Portion bleibt auf 10 s begrenzt, ein kleiner Wert liefert dann weniger als 60 ml), Gießschwelle 0–100. Ungültige Kombinationen werden abgelehnt (`400`), nichts wird übernommen. Eine zu hoch eingestellte Förderleistung (`mlPerSecond`) verkürzt die Laufzeit und streckt damit rechnerisch Gießbudget und Tank: Der Wert muss mit einem Messbecher stimmen (siehe Kalibrieren oben).
+- **Simulation nur im RAM:** Sie überlebt keinen Neustart, die Kalibrierung schon. Die LED-Anzeige (Ring-Farben, Tank-Füllstand, Lichtplan) folgt den simulierten Werten, damit Ereignisse am Gerät sichtbar sind: Ring rot = Tank leer, violett = Sensor offline, orange = Erde trocken (schneller bei Health < 40), gelb = Tank unter 30 %, grün = alles gut.
 
 ## Pumpensicherheit
 
@@ -85,12 +112,12 @@ arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3:CDCOnBoot=cdc,PartitionSchem
 - Benötigt: Core `esp32:esp32` 3.3.12, FastLED 3.9.x. Alles Weitere (WebServer, DNSServer, LittleFS, Preferences) gehört zum Core.
 - Die Warnungen im Build stammen aus FastLED (`esp_lcd_i80`-Deprecations), nicht aus dem eigenen Code.
 
-Verbrauch beim letzten Build (Stand dieser Doku):
+Verbrauch beim letzten Build (Stand dieser Doku, Firmware 0.3.0):
 
 | Bereich | Belegt | Maximum |
 | --- | --- | --- |
-| Programmspeicher | 1 000 080 Bytes (29 %) | 3 342 336 Bytes |
-| RAM (globale Variablen) | 47 784 Bytes (14 %) | 327 680 Bytes |
+| Programmspeicher | 1 022 936 Bytes (30 %) | 3 342 336 Bytes |
+| RAM (globale Variablen) | 48 152 Bytes (14 %) | 327 680 Bytes |
 
 ## LittleFS-Image bauen und flashen (ohne PlatformIO)
 
@@ -116,5 +143,5 @@ esptool --chip esp32s3 --port <PORT> --baud 921600 write-flash 0x310000 firmware
 
 ## Status der Prüfungen
 
-- Verifiziert: Kompilieren ohne Fehler und ohne Warnungen im eigenen Code (Stand v1.1: 1 008 216 Bytes Programm, 47 960 Bytes RAM); reine Logik (`firmware/topf/logic.h`: Zeitumrechnung, Lichtplan über Mitternacht, Klemmen, Gießgrenzen, Ringpuffer) per Host-Test `firmware/test/logic_test.cpp`; Partitionstabelle landet im Build (`partitions.csv`, Offsets wie oben); `mklittlefs` baut ein Image der richtigen Größe (5 111 808 Bytes) aus einem Dummy-Ordner; JSON-Hilfsfunktionen am Host getestet.
-- **Nicht** auf dem Gerät getestet (Flashen ist ohne Bestätigung verboten): WLAN/Captive-Portal, Auslieferung aus LittleFS, Pumpe/Failsafe-Timer, LEDs (FastLED mit aktivem WLAN, getrennte Helligkeit von Ring und Stäben), Taster, Serial-Ausgabe, Chip-Temperatur, `settimeofday()` und die Zeitumrechnung am echten Chip, Lichtplan-Schaltpunkte, Gießsperren (`429`) und `ML_PER_SECOND` gegen die echte Pumpe (Kalibrierung ausstehend).
+- Verifiziert: Kompilieren ohne Fehler und ohne Warnungen im eigenen Code (Stand v1.2: 1 022 936 Bytes Programm, 48 152 Bytes RAM; auch mit einer lokalen `config.local.h`, und der Build bricht bei ungültiger PIN ab); reine Logik (`firmware/topf/logic.h`: Zeitumrechnung, Lichtplan über Mitternacht, Klemmen, Gießgrenzen, Ringpuffer) per Host-Test `firmware/test/logic_test.cpp`; Admin-Logik (`admin_auth.h`, `sim.h`: Sperre nach 3 Fehlversuchen, Token-Ablauf und -Limit, Klemmen, Presets, `null`-Rückfall, Auto-Gießen-Sperre) per Host-Test `firmware/test/admin_test.cpp` (1620 Prüfungen); Partitionstabelle landet im Build (`partitions.csv`, Offsets wie oben); `mklittlefs` baut ein Image der richtigen Größe (5 111 808 Bytes) aus einem Dummy-Ordner; JSON-Hilfsfunktionen am Host getestet.
+- **Nicht** auf dem Gerät getestet (Flashen ist ohne Bestätigung verboten): WLAN/Captive-Portal, Auslieferung aus LittleFS, Pumpe/Failsafe-Timer, LEDs (FastLED mit aktivem WLAN, getrennte Helligkeit von Ring und Stäben), Taster, Serial-Ausgabe, Chip-Temperatur, `settimeofday()` und die Zeitumrechnung am echten Chip, Lichtplan-Schaltpunkte, Gießsperren (`429`) und `ML_PER_SECOND` gegen die echte Pumpe (Kalibrierung ausstehend). Zusätzlich **nicht** am Gerät getestet (v1.2): das Sammeln des Headers `X-Admin-Token` im `WebServer`, alle `/api/admin/*`-Handler, `esp_random()`-Token, die Sperre und der Token-Ablauf in der Praxis, LED-Test und die neuen Ring-Farben (violett/gelb/Blitz), Kalibrierung in `Preferences` und der Neustart mit gespeicherter Kalibrierung.

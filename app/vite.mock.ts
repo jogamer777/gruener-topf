@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 
@@ -16,7 +17,6 @@ const KEYS = Object.keys(LIMITS) as Key[]
 // Werte wie firmware/topf/config.h (docs/api.md v1.1)
 const TANK_CAPACITY_ML = 400
 const PORTION_ML = 60
-const PUMP_ML_PER_S = 10
 const MAX_WATER_S = 10
 const MIN_PAUSE_MS = 5000
 const BUDGET_ML = 240
@@ -25,7 +25,77 @@ const HISTORY_INTERVAL_MS = 300_000
 const HISTORY_MAX = 48
 const WATERINGS_MAX = 8
 const MAX_BODY_BYTES = 512
-const FW = '0.2.0-mock'
+const FW = '0.3.0-mock'
+
+// ---------- Admin-Modus (v1.2, docs/api.md) ----------
+// ACHTUNG: Test-PIN NUR für den Mock. Die echte PIN steht lokal in firmware/topf/config.local.h (gitignored).
+const MOCK_ADMIN_PIN = '0000'
+const TOKEN_TTL_MS = 30 * 60 * 1000
+const MAX_TOKENS = 2
+const MAX_ATTEMPTS = 3
+const LOCK_MS = 30_000
+const NOTICE_TTL_MS = 20_000
+const LED_TEST_MS = 5000
+const MIN_RAW_SPAN = 200
+
+const EVENTS = [
+  'tank_warning',
+  'tank_empty',
+  'thirsty',
+  'critical',
+  'stable',
+  'watered',
+  'notify_test',
+  'sensor_offline',
+] as const
+type EventName = (typeof EVENTS)[number]
+
+type SimField = 'moisturePct' | 'tankMl' | 'tempC' | 'health' | 'sensorOffline' | 'localMinutes'
+const SIM_FIELDS: SimField[] = ['moisturePct', 'tankMl', 'tempC', 'health', 'sensorOffline', 'localMinutes']
+interface Sim {
+  moisturePct: number | null
+  tankMl: number | null
+  tempC: number | null
+  health: number | null
+  sensorOffline: boolean
+  localMinutes: number | null
+}
+const emptySim = (): Sim => ({
+  moisturePct: null,
+  tankMl: null,
+  tempC: null,
+  health: null,
+  sensorOffline: false,
+  localMinutes: null,
+})
+
+interface Config {
+  moistureDryRaw: number
+  moistureWetRaw: number
+  mlPerSecond: number
+  ledMaxMa: number
+  waterThresholdPct: number
+}
+const DEFAULT_CONFIG: Config = {
+  moistureDryRaw: 2800,
+  moistureWetRaw: 1300,
+  mlPerSecond: 10,
+  ledMaxMa: 500,
+  waterThresholdPct: 35,
+}
+const CONFIG_LIMITS: Record<keyof Config, { min: number; max: number }> = {
+  moistureDryRaw: { min: 0, max: 4095 },
+  moistureWetRaw: { min: 0, max: 4095 },
+  mlPerSecond: { min: 2, max: 20 },
+  ledMaxMa: { min: 50, max: 500 },
+  waterThresholdPct: { min: 0, max: 100 },
+}
+const DEFAULT_SETTINGS = {
+  rimlight: { value: 100, auto: true },
+  moisture: { value: 35, auto: true },
+  temperature: { value: 22, auto: true },
+}
+const DEFAULT_LIGHT = { enabled: true, fromMin: 480, toMin: 1200 }
 
 type WaterSource = 'app' | 'button' | 'auto'
 interface Watering {
@@ -50,7 +120,19 @@ class MockTopf {
   }
   // Uhrzeit (nur im RAM wie am Gerät): null = nicht gesetzt
   private clock: { offsetMs: number; utcOffsetMin: number } | null = null
-  private light = { enabled: true, fromMin: 480, toMin: 1200 }
+  private light = { ...DEFAULT_LIGHT }
+  // Admin-Modus (nur RAM): Simulation, Kalibrierung, Mitteilung, LED-Test
+  private sim: Sim = emptySim()
+  private cfg: Omit<Config, 'waterThresholdPct'> = {
+    moistureDryRaw: DEFAULT_CONFIG.moistureDryRaw,
+    moistureWetRaw: DEFAULT_CONFIG.moistureWetRaw,
+    mlPerSecond: DEFAULT_CONFIG.mlPerSecond,
+    ledMaxMa: DEFAULT_CONFIG.ledMaxMa,
+  }
+  private noticeSeq = 0
+  private noticeKind: EventName | null = null
+  private noticeUntil = 0
+  private ledTestUntil = 0
   // Gießen: Mindestpause, Budget (Token-Bucket), Protokoll
   private pauseUntil = 0
   private budgetMl = BUDGET_ML
@@ -73,7 +155,8 @@ class MockTopf {
     this.tick += 1
     const pumpS = Math.max(0, Math.min(now, this.pumpUntil) - (now - dt * 1000)) / 1000
     if (pumpS > 0) {
-      this.tankMl = Math.max(0, this.tankMl - pumpS * PUMP_ML_PER_S)
+      this.tankMl = Math.max(0, this.tankMl - pumpS * this.cfg.mlPerSecond)
+      if (this.sim.tankMl !== null) this.sim.tankMl = Math.max(0, this.sim.tankMl - pumpS * this.cfg.mlPerSecond)
       this.moisture = Math.min(100, this.moisture + pumpS * 2.5)
       if (this.tankMl <= 0) this.pumpUntil = Math.min(this.pumpUntil, now)
     }
@@ -96,7 +179,7 @@ class MockTopf {
 
   private finishWatering(endAt: number) {
     const ms = Math.min(endAt, Date.now()) - this.pumpStartedAt
-    this.waterings.push({ endAt, ml: Math.round((Math.max(0, ms) / 1000) * PUMP_ML_PER_S), source: this.source })
+    this.waterings.push({ endAt, ml: Math.round((Math.max(0, ms) / 1000) * this.cfg.mlPerSecond), source: this.source })
     if (this.waterings.length > WATERINGS_MAX) this.waterings.shift()
     this.pumpStartedAt = 0
     this.pauseUntil = endAt + MIN_PAUSE_MS
@@ -111,10 +194,16 @@ class MockTopf {
     return Math.ceil(waitMs / 1000)
   }
 
-  private get localMinutes(): number | null {
+  /** Echte Uhrzeit (von der App gesendet), ohne Simulation. */
+  private get realLocalMinutes(): number | null {
     if (!this.clock) return null
     const localMs = Date.now() + this.clock.offsetMs + this.clock.utcOffsetMin * 60_000
     return Math.floor(localMs / 60_000) % 1440
+  }
+
+  /** Wirksame Uhrzeit: simulierte (fest) oder echte. */
+  private get localMinutes(): number | null {
+    return this.sim.localMinutes ?? this.realLocalMinutes
   }
 
   private get lightOn() {
@@ -172,29 +261,65 @@ class MockTopf {
     return Date.now() < this.pumpUntil
   }
 
-  state() {
-    this.step()
+  /** Wie die Firmware: 70 % Bodenfeuchte relativ zur Schwelle, 30 % Tank. */
+  private healthOf(moisturePct: number, tankPct: number) {
+    const target = Math.max(1, this.settings.moisture.value)
+    return clampInt(0.7 * Math.min(100, (moisturePct * 100) / target) + 0.3 * tankPct, 0, 100)
+  }
+
+  /** Echte Werte (ohne Simulation) für GET /api/admin/state und als Basis von state(). */
+  private real() {
     const t = (Date.now() - this.startedAt) / 1000
     const wobble = (period: number, amp: number) => Math.sin((t / period) * 2 * Math.PI) * amp
     const moisturePct = clampInt(this.moisture + wobble(17, 0.8), 0, 100)
     const tankPct = clampInt((this.tankMl / TANK_CAPACITY_ML) * 100, 0, 100)
+    const span = this.cfg.moistureDryRaw - this.cfg.moistureWetRaw
+    return {
+      t,
+      moisturePct,
+      rawMoisture: Math.round(this.cfg.moistureDryRaw - (moisturePct / 100) * span + wobble(5, 6)),
+      tankMl: round1(this.tankMl),
+      tankPct,
+      tempC: round1(24 + wobble(41, 1.2) + wobble(7, 0.2)),
+      health: this.healthOf(moisturePct, tankPct),
+      timeSet: this.clock !== null,
+      localMinutes: this.realLocalMinutes,
+    }
+  }
+
+  private get simFields(): SimField[] {
+    return SIM_FIELDS.filter((f) => (f === 'sensorOffline' ? this.sim.sensorOffline : this.sim[f] !== null))
+  }
+
+  private get simActive() {
+    return this.simFields.length > 0
+  }
+
+  /** Wirksamer Tank (simuliert oder echt). */
+  private get effTankMl() {
+    return this.sim.tankMl ?? this.tankMl
+  }
+
+  state() {
+    this.step()
+    const r = this.real()
     const now = Date.now()
     const last = this.waterings[this.waterings.length - 1]
-    const health = clampInt(
-      100 - Math.abs(moisturePct - this.settings.moisture.value) * 0.8 - (tankPct < 15 ? 20 : 0),
-      0,
-      100,
-    )
+    const moisturePct = this.sim.moisturePct ?? r.moisturePct
+    const tankMl = round1(this.effTankMl)
+    const tankPct = clampInt((tankMl / TANK_CAPACITY_ML) * 100, 0, 100)
+    const health = this.sim.health ?? this.healthOf(moisturePct, tankPct)
+    const notice = now < this.noticeUntil && this.noticeKind ? { seq: this.noticeSeq, kind: this.noticeKind } : null
     return {
       fw: FW,
-      uptimeS: Math.floor(t),
+      uptimeS: Math.floor(r.t),
       moisturePct,
-      rawMoisture: Math.round(3000 - moisturePct * 15 + wobble(5, 6)),
-      tankMl: round1(this.tankMl),
+      rawMoisture: this.sim.sensorOffline ? 0 : r.rawMoisture,
+      tankMl,
       tankCapacityMl: TANK_CAPACITY_ML,
       portionMl: PORTION_ML,
       tankPct,
-      tempC: round1(24 + wobble(41, 1.2) + wobble(7, 0.2)),
+      tempC: this.sim.tempC ?? r.tempC,
       tempSource: 'chip' as const,
       health,
       pumpOn: this.pumpOn,
@@ -202,11 +327,180 @@ class MockTopf {
       waterLockS: this.lockS,
       lastWateredAgoMin: last ? Math.max(0, Math.floor((now - last.endAt) / 60_000)) : null,
       lastWateredMl: last ? last.ml : null,
-      timeSet: this.clock !== null,
+      timeSet: this.localMinutes !== null,
       localMinutes: this.localMinutes,
       light: { ...this.light, on: this.lightOn },
       settings: structuredClone(this.settings),
+      moistureValid: !this.sim.sensorOffline,
+      sim: { active: this.simActive, fields: this.simFields },
+      notice,
     }
+  }
+
+  // ---------- Admin ----------
+
+  /** Admin-State (GET /api/admin/state und Antwort der Admin-POSTs). `expiresInS` kommt vom Aufrufer. */
+  adminState(expiresInS: number) {
+    this.step()
+    const r = this.real()
+    return {
+      expiresInS,
+      real: {
+        moisturePct: r.moisturePct,
+        rawMoisture: r.rawMoisture,
+        tankMl: r.tankMl,
+        tankPct: r.tankPct,
+        tempC: r.tempC,
+        health: r.health,
+        timeSet: r.timeSet,
+        localMinutes: r.localMinutes,
+      },
+      sim: { active: this.simActive, fields: this.simFields, ...this.sim },
+      config: { ...this.cfg, waterThresholdPct: this.settings.moisture.value },
+      autoWaterBlocked: this.simActive,
+    }
+  }
+
+  /** Simulation setzen. Alles oder nichts; Fehlermeldung oder null. */
+  applySim(body: unknown): string | null {
+    if (!isObject(body)) return 'Body muss ein JSON-Objekt sein'
+    const next: Sim = { ...this.sim }
+    const num = (key: 'moisturePct' | 'tankMl' | 'tempC' | 'health' | 'localMinutes', min: number, max: number, int: boolean) => {
+      const v = body[key]
+      if (v === undefined) return null
+      if (v === null) {
+        next[key] = null
+        return null
+      }
+      if (typeof v !== 'number' || !Number.isFinite(v)) return `„${key}“ muss eine Zahl oder null sein`
+      const c = Math.min(max, Math.max(min, v))
+      next[key] = int ? Math.round(c) : round1(c)
+      return null
+    }
+    const err =
+      num('moisturePct', 0, 100, true) ??
+      num('tankMl', 0, TANK_CAPACITY_ML, false) ??
+      num('tempC', -10, 60, false) ??
+      num('health', 0, 100, true) ??
+      num('localMinutes', 0, 1439, true)
+    if (err) return err
+    if (body.sensorOffline !== undefined) {
+      if (body.sensorOffline !== null && typeof body.sensorOffline !== 'boolean') {
+        return '„sensorOffline“ muss true, false oder null sein'
+      }
+      next.sensorOffline = body.sensorOffline === true
+    }
+    this.sim = next
+    return null
+  }
+
+  /** Ereignis-Preset: setzt Sim-Felder und löst eine Mitteilung aus. Fehlermeldung oder null. */
+  applyEvent(body: unknown): string | null {
+    const name = isObject(body) ? body.name : undefined
+    if (typeof name !== 'string' || !(EVENTS as readonly string[]).includes(name)) {
+      return `„name“ muss eines von ${EVENTS.join(', ')} sein`
+    }
+    const T = this.settings.moisture.value
+    const C = TANK_CAPACITY_ML
+    const s = this.sim
+    switch (name as EventName) {
+      case 'tank_warning':
+        s.tankMl = 0.25 * C
+        break
+      case 'tank_empty':
+        s.tankMl = 0
+        break
+      case 'thirsty':
+        s.moisturePct = Math.max(0, T - 10)
+        s.health = 55
+        s.sensorOffline = false
+        break
+      case 'critical':
+        s.moisturePct = 10
+        s.health = 20
+        s.sensorOffline = false
+        break
+      case 'stable':
+        s.moisturePct = Math.min(100, Math.max(65, T + 20))
+        s.tankMl = 0.75 * C
+        s.health = 90
+        s.sensorOffline = false
+        break
+      case 'watered':
+        s.moisturePct = Math.min(100, Math.max(70, T + 30))
+        s.health = 85
+        s.sensorOffline = false
+        break
+      case 'notify_test':
+        break
+      case 'sensor_offline':
+        s.sensorOffline = true
+        break
+    }
+    this.noticeSeq += 1
+    this.noticeKind = name as EventName
+    this.noticeUntil = Date.now() + NOTICE_TTL_MS
+    return null
+  }
+
+  /** Kalibrierung setzen (klemmt, alles oder nichts). Fehlermeldung oder null. */
+  applyConfig(body: unknown): string | null {
+    if (!isObject(body)) return 'Body muss ein JSON-Objekt sein'
+    const next = { ...this.cfg, waterThresholdPct: this.settings.moisture.value }
+    for (const key of Object.keys(CONFIG_LIMITS) as (keyof Config)[]) {
+      const v = body[key]
+      if (v === undefined) continue
+      if (typeof v !== 'number' || !Number.isFinite(v)) return `„${key}“ muss eine Zahl sein`
+      const { min, max } = CONFIG_LIMITS[key]
+      const c = Math.min(max, Math.max(min, v))
+      next[key] = key === 'mlPerSecond' ? round1(c) : Math.round(c)
+    }
+    if (next.moistureDryRaw - next.moistureWetRaw < MIN_RAW_SPAN) {
+      return `moistureDryRaw muss mindestens ${MIN_RAW_SPAN} über moistureWetRaw liegen`
+    }
+    const { waterThresholdPct, ...cal } = next
+    this.cfg = cal
+    this.settings.moisture.value = waterThresholdPct
+    return null
+  }
+
+  /** scope: 'sim' (alles auf echt), 'config' (Werkseinstellung) oder 'all'. Fehlermeldung oder null. */
+  reset(body: unknown): string | null {
+    let scope = 'all'
+    if (isObject(body) && body.scope !== undefined) {
+      if (body.scope !== 'sim' && body.scope !== 'config' && body.scope !== 'all') {
+        return '„scope“ muss sim, config oder all sein'
+      }
+      scope = body.scope
+    }
+    if (scope === 'sim' || scope === 'all') this.sim = emptySim()
+    if (scope === 'config' || scope === 'all') {
+      this.cfg = {
+        moistureDryRaw: DEFAULT_CONFIG.moistureDryRaw,
+        moistureWetRaw: DEFAULT_CONFIG.moistureWetRaw,
+        mlPerSecond: DEFAULT_CONFIG.mlPerSecond,
+        ledMaxMa: DEFAULT_CONFIG.ledMaxMa,
+      }
+      this.settings = structuredClone(DEFAULT_SETTINGS)
+      this.light = { ...DEFAULT_LIGHT }
+    }
+    return null
+  }
+
+  /** Echten Tank und (falls simuliert) den simulierten Tank auf voll. */
+  fillTank() {
+    this.step()
+    this.tankMl = TANK_CAPACITY_ML
+    if (this.sim.tankMl !== null) this.sim.tankMl = TANK_CAPACITY_ML
+  }
+
+  /** LED-Test starten; 409, solange die Pumpe läuft. */
+  ledTest(): { status: number; json: unknown } {
+    this.step()
+    if (this.pumpOn) return { status: 409, json: { ok: false, error: 'Pumpe läuft' } }
+    const now = Date.now()
+    if (now >= this.ledTestUntil) this.ledTestUntil = now + LED_TEST_MS
+    return { status: 200, json: { ok: true, durationS: Math.ceil((this.ledTestUntil - now) / 1000) } }
   }
 
   /** Gibt eine Fehlermeldung zurück oder null bei Erfolg. */
@@ -234,7 +528,7 @@ class MockTopf {
 
   water(body: unknown): { status: number; json: unknown; retryAfterS?: number } {
     // v1.1: Body optional. Ohne seconds = eine Portion; seconds (v1) bleibt gültig.
-    let seconds = PORTION_ML / PUMP_ML_PER_S
+    let seconds = Math.min(PORTION_ML / this.cfg.mlPerSecond, MAX_WATER_S)
     if (isObject(body) && body.seconds !== undefined) {
       if (typeof body.seconds !== 'number' || !(body.seconds > 0)) {
         return { status: 400, json: { ok: false, error: '„seconds“ muss eine Zahl größer 0 sein' } }
@@ -245,13 +539,14 @@ class MockTopf {
     }
     this.step()
     if (this.pumpOn) return { status: 200, json: { ok: true, pumpOn: true } }   // keine Verlängerung
-    if (this.tankMl <= 0) return { status: 409, json: { ok: false, error: 'Tank ist leer' } }
+    if (this.tankMl <= 0 || this.effTankMl <= 0) return { status: 409, json: { ok: false, error: 'Tank ist leer' } }
     const lock = this.lockS
     if (lock > 0) {
       return { status: 429, json: { ok: false, error: 'Bitte kurz warten', retryAfterS: lock }, retryAfterS: lock }
     }
-    seconds = Math.min(seconds, this.tankMl / PUMP_ML_PER_S)
-    const ml = Math.round(seconds * PUMP_ML_PER_S)
+    // Trockenlauf vermeiden: es zählt der kleinere von echtem und simuliertem Tank (wie die Firmware)
+    seconds = Math.min(seconds, Math.min(this.tankMl, this.effTankMl) / this.cfg.mlPerSecond)
+    const ml = Math.round(seconds * this.cfg.mlPerSecond)
     this.budgetMl = Math.max(0, this.budgetMl - ml)
     this.source = 'app'
     this.pumpStartedAt = Date.now()
@@ -273,6 +568,61 @@ class MockTopf {
   refill() {
     this.step()
     this.tankMl = TANK_CAPACITY_ML
+  }
+}
+
+/** PIN-Login und Tokens wie in der Firmware (firmware/topf/admin_auth.h). Nur RAM. */
+class MockAdminAuth {
+  private fails = 0
+  private lockUntil = 0
+  private tokens: { token: string; expiresAt: number }[] = []
+
+  login(pin: unknown): { status: number; json: Record<string, unknown>; retryAfterS?: number } {
+    const now = Date.now()
+    if (now < this.lockUntil) return this.locked(now)
+    if (now >= this.lockUntil && this.lockUntil !== 0) {
+      this.lockUntil = 0
+      this.fails = 0
+    }
+    if (typeof pin !== 'string') return { status: 400, json: { ok: false, error: '„pin“ muss ein Text sein' } }
+    const a = Buffer.from(pin.padEnd(16, '\0').slice(0, 16))
+    const b = Buffer.from(MOCK_ADMIN_PIN.padEnd(16, '\0'))
+    if (pin.length === MOCK_ADMIN_PIN.length && timingSafeEqual(a, b)) {
+      this.fails = 0
+      const token = randomBytes(16).toString('hex')
+      this.tokens = this.tokens.filter((t) => t.expiresAt > now)
+      if (this.tokens.length >= MAX_TOKENS) this.tokens.shift()   // das älteste verwerfen
+      this.tokens.push({ token, expiresAt: now + TOKEN_TTL_MS })
+      return { status: 200, json: { ok: true, token, expiresInS: TOKEN_TTL_MS / 1000 } }
+    }
+    this.fails += 1
+    if (this.fails >= MAX_ATTEMPTS) {
+      this.lockUntil = now + LOCK_MS
+      return this.locked(now)
+    }
+    return { status: 401, json: { ok: false, error: 'Falsche PIN', attemptsLeft: MAX_ATTEMPTS - this.fails } }
+  }
+
+  private locked(now: number) {
+    const retryAfterS = Math.max(1, Math.ceil((this.lockUntil - now) / 1000))
+    return {
+      status: 423,
+      json: { ok: false, error: 'Zu viele Fehlversuche, bitte warten', retryAfterS },
+      retryAfterS,
+    }
+  }
+
+  /** Restgültigkeit des Tokens in s, 0 wenn ungültig oder abgelaufen. */
+  check(token: string | undefined): number {
+    if (!token) return 0
+    const now = Date.now()
+    this.tokens = this.tokens.filter((t) => t.expiresAt > now)
+    const t = this.tokens.find((x) => x.token === token)
+    return t ? Math.max(1, Math.ceil((t.expiresAt - now) / 1000)) : 0
+  }
+
+  logout(token: string) {
+    this.tokens = this.tokens.filter((t) => t.token !== token)
   }
 }
 
@@ -317,6 +667,7 @@ function readJson(req: IncomingMessage): Promise<unknown> {
 
 export function mockApi(): Plugin {
   const topf = new MockTopf()
+  const auth = new MockAdminAuth()
   return {
     name: 'gruener-topf-mock-api',
     apply: 'serve',
@@ -327,7 +678,7 @@ export function mockApi(): Plugin {
         const method = req.method ?? 'GET'
         // Optional: Dev-Zugriff von anderen Ursprüngen
         res.setHeader('Access-Control-Allow-Origin', '*')
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Token')
         if (method === 'OPTIONS') {
           res.statusCode = 204
           return res.end()
@@ -342,6 +693,15 @@ export function mockApi(): Plugin {
           '/api/water': 'POST',
           '/api/water/stop': 'POST',
           '/api/tank/refill': 'POST',
+          '/api/admin/login': 'POST',
+          '/api/admin/logout': 'POST',
+          '/api/admin/state': 'GET',
+          '/api/admin/sim': 'POST',
+          '/api/admin/event': 'POST',
+          '/api/admin/config': 'POST',
+          '/api/admin/reset': 'POST',
+          '/api/admin/tank/fill': 'POST',
+          '/api/admin/led-test': 'POST',
         }
         const allowed = routes[path]
         if (!allowed) return fail(res, 404, 'Unbekannter Endpunkt')
@@ -349,7 +709,48 @@ export function mockApi(): Plugin {
 
         try {
           const body = method === 'POST' ? await readJson(req) : undefined
+          if (path === '/api/admin/login') {
+            const r = auth.login(isObject(body) ? body.pin : undefined)
+            if (r.retryAfterS !== undefined) res.setHeader('Retry-After', String(r.retryAfterS))
+            return send(res, r.status, r.json)
+          }
+          let expiresInS = 0
+          if (path.startsWith('/api/admin/')) {
+            const header = req.headers['x-admin-token']
+            expiresInS = auth.check(Array.isArray(header) ? header[0] : header)
+            if (expiresInS === 0) return fail(res, 401, 'Admin-Anmeldung nötig')
+          }
           switch (path) {
+            case '/api/admin/logout': {
+              const header = req.headers['x-admin-token']
+              auth.logout(String(Array.isArray(header) ? header[0] : header))
+              return send(res, 200, { ok: true })
+            }
+            case '/api/admin/state':
+              return send(res, 200, topf.adminState(expiresInS))
+            case '/api/admin/sim': {
+              const err = topf.applySim(body)
+              return err ? fail(res, 400, err) : send(res, 200, topf.adminState(expiresInS))
+            }
+            case '/api/admin/event': {
+              const err = topf.applyEvent(body)
+              return err ? fail(res, 400, err) : send(res, 200, topf.adminState(expiresInS))
+            }
+            case '/api/admin/config': {
+              const err = topf.applyConfig(body)
+              return err ? fail(res, 400, err) : send(res, 200, topf.adminState(expiresInS))
+            }
+            case '/api/admin/reset': {
+              const err = topf.reset(body)
+              return err ? fail(res, 400, err) : send(res, 200, topf.adminState(expiresInS))
+            }
+            case '/api/admin/tank/fill':
+              topf.fillTank()
+              return send(res, 200, topf.adminState(expiresInS))
+            case '/api/admin/led-test': {
+              const r = topf.ledTest()
+              return send(res, r.status, r.json)
+            }
             case '/api/state':
               return send(res, 200, topf.state())
             case '/api/settings': {

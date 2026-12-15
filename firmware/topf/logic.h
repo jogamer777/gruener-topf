@@ -82,6 +82,32 @@ inline unsigned long portionMs(float portionMl, float mlPerSecond, unsigned long
   return ms > maxMs ? maxMs : ms;
 }
 
+// ---------- Sensor, Health, Automatik (v1.2) ----------
+// Bodenfeuchte in % (0–100) aus dem Roh-ADC-Wert: dryRaw (trocken, 0 %) → wetRaw (nass, 100 %), geklemmt.
+// Entspricht dem früheren map()/constrain(); dryRaw == wetRaw ergibt 0 (kein Teilen durch null).
+inline int moisturePctFromRaw(int raw, int dryRaw, int wetRaw) {
+  if (dryRaw == wetRaw) return 0;
+  long long pct = ((long long)(raw - dryRaw) * 100) / (wetRaw - dryRaw);
+  return clampInt(pct < -1000 ? -1000 : (pct > 1000 ? 1000 : (int)pct), 0, 100);
+}
+
+// Health 0–100: 70 % Bodenfeuchte relativ zur Gießschwelle (Schwelle erreicht = 100), 30 % Tankfüllung
+inline int healthOf(int moisturePct, int thresholdPct, int tankPct) {
+  int ziel = thresholdPct < 1 ? 1 : thresholdPct;
+  int feuchteScore = moisturePct * 100 / ziel;
+  if (feuchteScore > 100) feuchteScore = 100;
+  return clampInt((int)lroundf(0.7f * (float)feuchteScore + 0.3f * (float)tankPct), 0, 100);
+}
+
+// Darf die Automatik jetzt eine Portion gießen? Sicherheitsregel: NIE, solange ein Faktor simuliert ist
+// (simulierte Bodenfeuchte darf die Pumpe nicht auslösen). Entscheidend sind nur echte Werte.
+inline bool autoWaterAllowed(bool simActive, bool autoMode, bool pumpOn, int realMoisturePct, int thresholdPct,
+                             bool pauseOver, unsigned long uptimeMs, float realTankMl, float portionMl) {
+  if (simActive) return false;
+  if (!autoMode || pumpOn) return false;
+  return realMoisturePct < thresholdPct && pauseOver && uptimeMs > 10000 && realTankMl >= portionMl;
+}
+
 // ---------- Ringpuffer (älteste fallen heraus) ----------
 template <typename T, int N>
 struct Ring {

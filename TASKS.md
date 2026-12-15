@@ -46,7 +46,7 @@ Legende: `[ ]` offen · `[~]` in Arbeit (Agent nennen) · `[x]` fertig
 ## Admin-Modus (PIN) – Wunsch des Nutzers 2026-12-15
 Details: `docs/admin-modus.md` (Konzept) und Abschnitt „Admin“ in `docs/api.md` (Vertrag v1.2, kommt von AD-FW).
 Reihenfolge: erst F und E0 mergen, dann AD-FW, danach AD-UI (+ Einstieg über E2 `/demo`).
-- [ ] **AD-FW:** Vertrag v1.2, Firmware (PIN-Login + Token + Sperre, Simulation aller Faktoren, Ereignis-Presets, Kalibrierung), Mock, Host-Tests
+- [x] **AD-FW:** Vertrag v1.2, Firmware (PIN-Login + Token + Sperre, Simulation aller Faktoren, Ereignis-Presets, Kalibrierung), Mock, Host-Tests – Branch `agent/ad-fw`, am Gerät noch nicht getestet
 - [ ] **AD-UI:** `/admin` (PIN-Ziffernblock) und `/admin/panel`, globaler „Demo-Modus aktiv“-Chip, Einstieg aus `/demo`
 - [ ] **QA-Admin:** Fehlversuche, Token-Ablauf, Limits unter Simulation, keine PIN im öffentlichen Verlauf
 - PIN nie im Repo: `firmware/topf/config.local.h` (gitignored), Vorlage `config.local.h.example`

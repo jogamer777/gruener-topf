@@ -10,7 +10,7 @@ import {
   stopWater,
 } from './client'
 import { POLL_INTERVAL_MS, SETTING_LIMITS } from './types'
-import type { LightPatch, SettingKey, Setting, TopfState } from './types'
+import type { LightPatch, Notice, SettingKey, Setting, TopfState } from './types'
 
 /** Nach so vielen Fehlern in Folge gilt der Topf als offline. */
 const OFFLINE_AFTER_FAILURES = 2
@@ -40,6 +40,10 @@ export interface UseTopf {
   offline: boolean
   /** Letzte Fehlermeldung oder `null`. */
   error: string | null
+  /** (v1.2) Demo-Modus: mindestens ein Faktor ist über den Admin-Modus simuliert (`state.sim.active`). */
+  simActive: boolean
+  /** (v1.2) Jüngstes Ereignis für Mitteilungen (`state.notice`), `null` wenn keins aktuell ist. Je `seq` einmal zeigen. */
+  notice: Notice | null
   /** Zeitpunkt (ms seit 1970) des letzten erfolgreichen Abrufs, `null` vor der ersten Antwort. */
   lastSeen: number | null
   /** Einstellung ändern; die Anzeige springt sofort um (optimistisch), bei Fehler zurück. */
@@ -197,5 +201,8 @@ export function useTopf(): UseTopf {
     }
   }, [onSuccess, onFailure])
 
-  return { state, offline, error, lastSeen, setSetting, water, setLight, stopWater: stop, refill, refresh }
+  const simActive = state?.sim?.active ?? false
+  const notice = state?.notice ?? null
+
+  return { state, offline, error, simActive, notice, lastSeen, setSetting, water, setLight, stopWater: stop, refill, refresh }
 }
