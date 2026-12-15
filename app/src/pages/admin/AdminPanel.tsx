@@ -67,6 +67,8 @@ export default function AdminPanel() {
   const demoOffline = useDemoOffline() !== null
   const navigate = useNavigate()
   const [toast, setToast] = useState<{ text: string; error: boolean; id: number } | null>(null)
+  // War die Seite beim Öffnen angemeldet? Nur dann heißt ein fehlendes Token „abgelaufen“ (401, Logout anderswo).
+  const [startedLoggedIn] = useState(adm.loggedIn)
 
   useEffect(() => {
     if (!toast) return
@@ -74,7 +76,7 @@ export default function AdminPanel() {
     return () => clearTimeout(timer)
   }, [toast])
 
-  if (!adm.loggedIn) return <Navigate to="/admin" replace state={{ expired: true }} />
+  if (!adm.loggedIn) return <Navigate to="/admin" replace state={{ expired: startedLoggedIn }} />
 
   const admin = adm.admin
   const ready = admin !== null
