@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import NavbarSpacer from "../../../components/ui/NavbarSpacer";
 
 const steps = ["Topf einschalten", "Bluetooth aktivieren", "Kopplungsmodus starten"];
 
@@ -74,7 +73,6 @@ export default function OnboardingStart() { // deinen Komponentennamen behalten
             Weiter
           </button>
         </div>
-        <NavbarSpacer/>
 
       </div>
     </div>

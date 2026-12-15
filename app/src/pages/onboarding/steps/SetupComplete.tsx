@@ -1,7 +1,6 @@
 
 import HalfCircleGrid from "../../../components/ui/circles/HalfCircleGrid";
 
-import NavbarSpacer from "../../../components/ui/NavbarSpacer";
 
 
 export default function SetupComplete() {
@@ -21,7 +20,6 @@ export default function SetupComplete() {
           ist bereit
         </h1>
       </div>
-      <NavbarSpacer/>
     </div>
   );
 }

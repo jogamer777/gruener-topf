@@ -3,7 +3,6 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { Search, Check, SearchX, Leaf, TreeDeciduous, Sprout } from "lucide-react";
 
-import NavbarSpacer from "../../../components/ui/NavbarSpacer";
 
 const plants = [
   { name: "Monstera", Icon: Leaf },
@@ -102,7 +101,6 @@ export default function PlantConnection() {
             Wartet...
           </div>
         </div>
-        <NavbarSpacer />
 
       </div>
     </div>

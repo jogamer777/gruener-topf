@@ -1,32 +1,17 @@
-// import heroImg from './assets/hero.png'
+import { HashRouter } from 'react-router'
+import { DeviceStateProvider } from './hooks/DeviceStateProvider'
+import { AppRoutes } from './router'
 
-import { HashRouter, Routes, Route } from "react-router"
-import Navbar from "./components/layout/Navbar"
-
-import Home from "./pages/home/Home"
-import Onboarding from "./pages/onboarding/Onboarding"
-import Regulation from "./pages/regulation/Regulation"
-import RegulationDetail from "./pages/regulation/detail/RegulationDetail"
-
-function App() {
+/**
+ * HashRouter (der ESP liefert nur `/` aus), EIN Polling für die ganze App (DeviceStateProvider).
+ * Tab-Leiste und Live-Aktivität sitzen im AppShell jeder Seite, Routen in `router.tsx`.
+ */
+export default function App() {
   return (
-    <HashRouter>    
-      <main>
-        <div className="min-h-screen">
-
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/onboarding/*" element={<Onboarding/>} />
-            <Route path="regulation" element={<Regulation />}>
-              <Route path=":key" element={<RegulationDetail />} />
-            </Route>
-          </Routes>
-          
-          <Navbar/>
-        </div>
-    </main>
-  </HashRouter>
+    <HashRouter>
+      <DeviceStateProvider>
+        <AppRoutes />
+      </DeviceStateProvider>
+    </HashRouter>
   )
 }
-
-export default App

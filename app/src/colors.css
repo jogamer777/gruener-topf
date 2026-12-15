@@ -30,6 +30,11 @@
   --dark-phase: #676F97;
   --status-stable: rgb(162 168 82 / 0.52);
   --status-critical: rgb(229 71 71 / 0.44);
+  /* Zwischenstufe „Hinweis“ (40–69 %): im Figma nicht gezeichnet, Entscheidung E0: Koralle, matter */
+  --status-notice: rgb(240 115 86 / 0.32);
+  --status-stable-text: #5C5E3A;
+  --status-notice-text: #7A3A22;
+  --status-critical-text: #6B1F1F;
   --coral: #F07356;       /* Warnung, Badge, Offline-Icon, Tipp kritisch */
   --island: #000000;      /* Live-Aktivität Insel */
   --island-green: #B0C470;
@@ -84,6 +89,10 @@
   --color-dark-phase: var(--dark-phase);
   --color-status-stable: var(--status-stable);
   --color-status-critical: var(--status-critical);
+  --color-status-notice: var(--status-notice);
+  --color-status-stable-text: var(--status-stable-text);
+  --color-status-notice-text: var(--status-notice-text);
+  --color-status-critical-text: var(--status-critical-text);
   --color-coral: var(--coral);
   --color-island: var(--island);
   --color-island-green: var(--island-green);

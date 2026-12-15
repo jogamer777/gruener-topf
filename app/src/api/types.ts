@@ -34,6 +34,14 @@ export interface WaterResult {
   pumpOn: boolean
 }
 
+/** Body für POST /api/time (Platzhalter, Vertrag folgt von Agent F). */
+export interface TimePayload {
+  /** Millisekunden seit 1970-01-01 UTC */
+  epochMs: number
+  /** Abweichung der Handy-Zeitzone von UTC in Minuten (Mitteleuropa Winter: 60) */
+  utcOffsetMin: number
+}
+
 export interface ApiError {
   ok: false
   error: string

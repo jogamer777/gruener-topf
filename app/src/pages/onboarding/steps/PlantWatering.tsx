@@ -3,7 +3,6 @@ import { useNavigate } from "react-router";
 import { useState, Fragment } from "react";
 import { MoveDown} from "lucide-react";
 
-import NavbarSpacer from "../../../components/ui/NavbarSpacer";
 
 const steps = ["Wassertank öffnen", "Wassertank auffüllen", "Wassertank schließen"];
 
@@ -69,7 +68,6 @@ export default function PlantWatering() {
             Einrichtung beenden
           </button>
         </div>
-        <NavbarSpacer/>
 
       </div>
     </div>

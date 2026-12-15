@@ -1,7 +1,6 @@
 
 import { useNavigate } from "react-router";
 
-import NavbarSpacer from "../../../components/ui/NavbarSpacer";
 
 export default function PlantConfirmation() {
   const navigate = useNavigate();
@@ -45,7 +44,6 @@ export default function PlantConfirmation() {
             Weiter
           </button>
       </div>
-      <NavbarSpacer />
 
     </div>
   );
