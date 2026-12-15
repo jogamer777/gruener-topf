@@ -1,3 +1,4 @@
+import DetailOfflineBanner from '../../components/monitoring/DetailOfflineBanner'
 import AppShell from '../../components/layout/AppShell'
 import TubeGauge from '../../components/monitoring/TubeGauge'
 import WideButton from '../../components/monitoring/WideButton'
@@ -19,6 +20,7 @@ export default function Temperature() {
 
   return (
     <AppShell back tone="card" title={LABELS.temperature.titleBroken}>
+      <DetailOfflineBanner />
       <div className="relative mt-[16px] h-[458px]">
         <TubeGauge
           className="absolute top-0 left-[145px] h-[458px] w-[105px]"

@@ -1,3 +1,4 @@
+import DetailOfflineBanner from '../../components/monitoring/DetailOfflineBanner'
 import DayCard from '../../components/monitoring/DayCard'
 import LightBars from '../../components/monitoring/LightBars'
 import AppShell from '../../components/layout/AppShell'
@@ -35,6 +36,7 @@ export default function LightCycle() {
 
   return (
     <AppShell back tone="card" title={<span className="ml-[25px]">{LABELS.light.title}</span>}>
+      <DetailOfflineBanner />
       <div className="mt-[46px] px-[40px]">
         <LightBars light={light} variant="detail" today={today} />
         <div className="mt-[25px] flex flex-col items-center gap-[5px]">

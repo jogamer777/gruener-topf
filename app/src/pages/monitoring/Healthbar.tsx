@@ -1,3 +1,4 @@
+import DetailOfflineBanner from '../../components/monitoring/DetailOfflineBanner'
 import { useEffect, useState } from 'react'
 import FactorRow from '../../components/monitoring/FactorRow'
 import HealthHistory from '../../components/monitoring/HealthHistory'
@@ -56,6 +57,7 @@ export default function Healthbar() {
 
   return (
     <AppShell back tone="card" title={LABELS.health.title}>
+      <DetailOfflineBanner />
       <p className="m-0 mt-4 px-[27px] text-[18px] leading-[22px] font-bold text-primary">{subtitle}</p>
 
       <div className="mx-auto mt-[65px] w-[min(339px,84.3%)]">
