@@ -9,15 +9,32 @@ Legende: `[ ]` offen · `[~]` in Arbeit (Agent nennen) · `[x]` fertig
 - [ ] Figma-Connector angemeldet
 
 ## Phase 1 – parallel (unabhängig voneinander)
-- [ ] **A Design-Analyst:** Figma lesen → `docs/design-spec.md` (Tokens, Screens, Komponenten, Abstände), Lückenliste gegenüber `app/`
+- [x] **A Design-Analyst:** Figma lesen → `docs/design-spec.md` (Tokens, Screens, Komponenten, Abstände), Lückenliste gegenüber `app/`
 - [ ] **B API/Vertrag:** `docs/api.md`, TS-Typen `app/src/api/types.ts`, Mock-Server im Vite-Dev (`app/vite.mock.ts`), `scripts/dev.sh`
 - [ ] **C Firmware-Basis:** `firmware/topf/` (AP `Gruener-Topf`, DNS-Captive-Portal, WebServer, LittleFS, `/api/state` mit echten Sensorwerten), `arduino-cli compile` für `esp32:esp32:XIAO_ESP32S3`
 - [ ] **D Web-Build:** HashRouter, lokale Schrift (Manrope woff2), Bilder verkleinern (monstera.png 1,8 MB), gzip-Build nach `firmware/data/`, Größenbudget-Check, `scripts/build-web.sh`
 
 ## Phase 2 – parallel (baut auf A + B auf)
 - [ ] **E1 Frontend Home:** Live-Daten (Healthbar, Temperatur, Tank) per Polling
+  - [ ] E1 Komponenten: `RingGauge`, `TubeGauge`, `MetricCard` (`components/monitoring/`)
+  - [ ] E1 `/monitoring` Übersicht mit 5 Kacheln, Glocke, Offline-Variante (`259:131`, `2019:716`)
+  - [ ] E1 `/monitoring/healthbar` stabil + kritisch + Laden-Animation, Verlauf (`259:1439`, `259:1912`)
+  - [ ] E1 `/monitoring/tank` normal + Warnung (`259:1253`, `259:1344`)
+  - [ ] E1 `/monitoring/light` Lichtzyklus (`259:945`)
+  - [ ] E1 `/monitoring/temperature` und `/monitoring/humidity` (Lite: Gerätetemperatur „Demo“, Bodenfeuchte) (`259:1499`, `2017:608`)
+  - [ ] E1 `/monitoring/notifications` + Push-Banner (`2019:631`, `2019:826`–`2019:1044`)
 - [ ] **E2 Frontend Regulation:** Slider/Detail mit POST an `/api/settings`
+  - [ ] E2 Komponenten: `Regler`, `MiniRegler`, `ModeSwitch` (`components/regulation/`)
+  - [ ] E2 `/regulation` Übersicht mit Mini-Reglern, Heute-Karte, Bewässerungs-Karte (`259:715`)
+  - [ ] E2 Detailseiten `/regulation/rimlight|moisture|temperature` Manuell/Automatik (`259:325`–`259:807`)
+  - [ ] E2 `/regulation/watering` Ruhe/Läuft/Fertig (`2016:541`, `2016:610`, `2016:679`)
+  - [ ] E2 `/demo` Einstellungen (Demo) (`2008:362`)
 - [ ] **E3 Frontend Onboarding:** Verbindungs- und Wasserschritt echt anbinden, fehlende Screens aus Figma
+  - [ ] E3 Fundament zuerst: Tokens (`colors.css`, Dark), `AppShell`, `TabBar`, `LiveIsland`, `Card`, `Button`, `Toggle`, `Chip`, `BackButton`, `router.tsx`
+  - [ ] E3 Onboarding `/onboarding/*`: Start, Verbinden (WLAN statt Bluetooth), Pflanze, Bestätigung, Wasser, Fertig (`259:4`–`259:69`, `261:330`–`261:415`)
+  - [ ] E3 Konfiguration Automatik/Manuell (`2018:631`, `2018:655`)
+  - [ ] E3 Topf nicht gefunden (`2018:685`)
+  - [ ] E3 Intro/Splash `/intro` (`261:429`, `261:436`)
 - [ ] **F Firmware-Steuerung:** `/api/settings`, `/api/water` (Zeitlimit), LED-Modi, `Preferences`
 
 ## Phase 3
