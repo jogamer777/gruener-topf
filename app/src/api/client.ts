@@ -1,4 +1,4 @@
-import type { SettingsPatch, TopfState, WaterResult } from './types'
+import type { HistoryResponse, LightPatch, SettingsPatch, TopfState, WaterResult } from './types'
 
 const REQUEST_TIMEOUT_MS = 4000
 
@@ -53,9 +53,23 @@ export const getState = () => request<TopfState>('/api/state', 'GET')
 export const postSettings = (patch: SettingsPatch) =>
   request<TopfState>('/api/settings', 'POST', patch)
 
-export const startWater = (seconds: number) =>
-  request<WaterResult>('/api/water', 'POST', { seconds })
+/** Ohne `seconds`: eine Portion (`portionMl`, v1.1). Mit `seconds`: v1-Verhalten (max. 10 s). */
+export const startWater = (seconds?: number) =>
+  request<WaterResult>('/api/water', 'POST', seconds === undefined ? {} : { seconds })
 
 export const stopWater = () => request<WaterResult>('/api/water/stop', 'POST')
 
 export const refillTank = () => request<TopfState>('/api/tank/refill', 'POST')
+
+/** Sendet die Handy-Uhrzeit an den Topf (v1.1). Liefert den neuen State. */
+export const sendTime = (now: Date = new Date()) =>
+  request<TopfState>('/api/time', 'POST', {
+    epochMs: now.getTime(),
+    utcOffsetMin: -now.getTimezoneOffset(),
+  })
+
+/** Lichtplan ändern (v1.1). Zeiten in Minuten seit Mitternacht, Firmware klemmt auf 0–1439. */
+export const setLight = (patch: LightPatch) => request<TopfState>('/api/light', 'POST', patch)
+
+/** Kurzzeitverlauf (Bodenfeuchte, letzte Gießvorgänge), v1.1. */
+export const getHistory = () => request<HistoryResponse>('/api/history', 'GET')
