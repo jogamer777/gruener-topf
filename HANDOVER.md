@@ -22,6 +22,16 @@ docs/           api.md, design-spec.md, hardware.md, demo-ablauf.md, qa.md
 scripts/        build-web.sh, flash.sh, dev.sh
 ```
 
+## Figma
+- **Datei:** „App Grüner Topf (EDU Version)“, `fileKey` = `fI7bHVW920mVlGl7Mq4WWr`, Seite „Prototyp Grüner Topf“ = Node `259:2` (Nodes immer mit Doppelpunkt, z. B. `259:131`).
+- **Sections:** Onboarding `259:3` · Start · Monitoring Übersicht `259:82` · Regulation `259:237` · Monitoring `259:894` · Komponenten · Regler `260:226` · Archiv (nicht umsetzen, nur ToDo-Frame `259:1972`) `259:2016`.
+- **Ergebnis der Analyse:** `docs/design-spec.md` (Tokens, Komponenten, alle Screens mit Node-IDs), `docs/design-gap.md` (Abgleich, Pakete E1–E3, Hardware-Einstufung), Referenzbilder `docs/figma-screens/<NodeId>_<name>.png` (53 Screens), Assets `docs/figma-assets/`. Für die Umsetzung reichen diese Dateien; Figma-Zugang ist nur für Nachprüfungen nötig.
+- **Zugang herstellen:** Figma-MCP (`mcp__plugin_figma_figma__*`) per OAuth im Claude-Code-Connector anmelden (`/mcp` → figma → authenticate). Die Tools sind „deferred“: erst per ToolSearch laden (`select:mcp__plugin_figma_figma__get_metadata,…get_design_context,…get_screenshot,…get_variable_defs,…download_assets,…use_figma,…create_session`). Zuerst `create_session` mit dem fileKey, die zurückgegebene `sessionId` bei jedem Aufruf mitgeben. Vor `get_design_context` den Skill `figma:figma-design-to-code`, vor `use_figma` den Skill `figma:figma-use` laden. Kein Token im Repo.
+- **Nützliche Aufrufe:** `get_screenshot` (liefert kurzlebige URL, per `curl -L` laden; die URL ist wie ein Geheimnis zu behandeln), `get_variable_defs` (Farben), `download_assets` (SVG/PNG-Quellbilder). Für **Texte, Maße und Prototyp-Verknüpfungen aller Frames** eignet sich ein schreibgeschütztes `use_figma`-Skript (Knoten per `getNodeByIdAsync` durchlaufen, `characters`, `fontName`, `fills`, `reactions` ausgeben): ein Aufruf liefert ~10 Frames kompakt, viel weniger als `get_design_context` je Frame.
+- **Rate-Limits / Größe:** Aufrufe nacheinander und gezielt, nicht den ganzen Seitenbaum (`get_metadata` auf `259:2` ≈ 120 000 Zeichen, landet als Datei, mit `jq`/`python3.11` lesen). `get_design_context` je Frame liefert ~8 000 Tokens. `get_screenshot` unterstützt parallele Aufrufe (9 gleichzeitig war unproblematisch); `maxDimension` skaliert nie über die Originalgröße hinaus.
+- **Falle:** `get_metadata` zeigt bei Frames mit Instanzen/Komponenten teils „0 children“ – die echten Kinder liefert `use_figma` (Plugin-API) bzw. `get_design_context`.
+- **Prototyp-Hilfen:** Frame „Einstellungen (Demo)“ `2008:362` ist nur Präsentationshilfe, kein Produkt-Screen.
+
 ## Befehle (bitte ergänzen, sobald verifiziert)
 ```bash
 # App
@@ -74,7 +84,7 @@ scripts/flash.sh build-fs
 - `oxlint` meldet eine bestehende Warnung (`Math.random` in `HalfCircleGrid.tsx`), kein Fehler.
 
 ## Nächste Schritte
-Siehe `TASKS.md`. Phase 0 (Repo, Gerüst) abgeschlossen, Phase 1 (Agenten A–D parallel) startet danach.
+Siehe `TASKS.md`. Phase 0 (Repo, Gerüst) abgeschlossen, Phase 1: Agent A (Design-Analyse) fertig, siehe `docs/design-spec.md` und `docs/design-gap.md`; B–D laufen parallel.
 
 ## Datenschutz
 Nichts Persönliches ins Repo (Name, E-Mail, Passwörter, Chatdateien, Tokens). Details in `AGENTS.md`.
