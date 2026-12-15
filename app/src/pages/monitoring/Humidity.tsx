@@ -70,7 +70,7 @@ export default function Humidity() {
         </span>
         <span
           className="absolute left-[264px] -translate-y-1/2 text-[45px] leading-none font-bold tracking-[-0.02em]"
-          style={{ top: `${100 - value}%` }}
+          style={{ top: valid ? `${100 - value}%` : '50%' }}
         >
           {valid ? `${Math.round(value)}%` : '–'}
         </span>

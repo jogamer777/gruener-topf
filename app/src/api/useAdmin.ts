@@ -22,6 +22,9 @@ import type {
   AdminState,
 } from './types'
 
+/** Ergebnis einer Admin-Aktion: bei Fehler mit Grund (401 falsche PIN mit `attemptsLeft`, 423/409 …). */
+export type AdminResult = { ok: true } | { ok: false; error: ApiRequestError }
+
 export interface UseAdmin {
   /** Ein Admin-Token ist vorhanden (es kann abgelaufen sein; bei der nächsten Antwort 401 wird es verworfen). */
   loggedIn: boolean
@@ -31,16 +34,17 @@ export interface UseAdmin {
   error: ApiRequestError | null
   /** Eine Aktion läuft gerade. */
   busy: boolean
-  /** Meldet mit der PIN an. `true` bei Erfolg, sonst steht der Grund in `error`. */
-  login: (pin: string) => Promise<boolean>
+  /** Meldet mit der PIN an. Der Grund eines Fehlers steht im Ergebnis und in `error`. */
+  login: (pin: string) => Promise<AdminResult>
   logout: () => Promise<void>
   /** Faktoren simulieren (`null` = zurück auf echt). */
-  sim: (patch: AdminSimPatch) => Promise<boolean>
-  event: (name: AdminEventName) => Promise<boolean>
-  config: (patch: AdminConfigPatch) => Promise<boolean>
-  reset: (scope?: AdminResetScope) => Promise<boolean>
-  fillTank: () => Promise<boolean>
-  ledTest: () => Promise<boolean>
+  sim: (patch: AdminSimPatch) => Promise<AdminResult>
+  event: (name: AdminEventName) => Promise<AdminResult>
+  config: (patch: AdminConfigPatch) => Promise<AdminResult>
+  reset: (scope?: AdminResetScope) => Promise<AdminResult>
+  fillTank: () => Promise<AdminResult>
+  /** LED-Farbdurchlauf (5 s); `409`, solange die Pumpe läuft. */
+  ledTest: () => Promise<AdminResult>
   refresh: () => Promise<void>
 }
 
@@ -93,7 +97,7 @@ export function useAdmin(): UseAdmin {
   }, [loggedIn, refresh])
 
   /** Führt eine Aktion aus, die den neuen Admin-State liefert. */
-  const run = useCallback(async (action: () => Promise<AdminState>): Promise<boolean> => {
+  const run = useCallback(async (action: () => Promise<AdminState>): Promise<AdminResult> => {
     setBusy(true)
     try {
       const next = await action()
@@ -101,10 +105,11 @@ export function useAdmin(): UseAdmin {
         setAdmin(next)
         setError(null)
       }
-      return true
+      return { ok: true }
     } catch (e) {
-      if (alive.current) setError(toError(e))
-      return false
+      const error = toError(e)
+      if (alive.current) setError(error)
+      return { ok: false, error }
     } finally {
       if (alive.current) setBusy(false)
     }
@@ -115,10 +120,11 @@ export function useAdmin(): UseAdmin {
     try {
       await adminLogin(pin)
       if (alive.current) setError(null)
-      return true
+      return { ok: true } as const
     } catch (e) {
-      if (alive.current) setError(toError(e))
-      return false
+      const error = toError(e)
+      if (alive.current) setError(error)
+      return { ok: false, error } as const
     } finally {
       if (alive.current) setBusy(false)
     }
@@ -141,10 +147,11 @@ export function useAdmin(): UseAdmin {
     try {
       await adminLedTest()
       if (alive.current) setError(null)
-      return true
+      return { ok: true } as const
     } catch (e) {
-      if (alive.current) setError(toError(e))
-      return false
+      const error = toError(e)
+      if (alive.current) setError(error)
+      return { ok: false, error } as const
     } finally {
       if (alive.current) setBusy(false)
     }
