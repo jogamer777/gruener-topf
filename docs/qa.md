@@ -14,7 +14,7 @@
 | Keine Internet-Referenzen | `bash scripts/check-offline.sh` | ✅ |
 | Host-Test Logik | `firmware/test/logic_test.cpp` | ✅ 100 Prüfungen, 0 Fehler |
 | Host-Test Admin | `firmware/test/admin_test.cpp` | ✅ 1620 Prüfungen, 0 Fehler |
-| Firmware kompilieren | `arduino-cli compile …` (siehe HANDOVER) | ⚠️ in dieser Runde **nicht gelaufen** (kein `arduino-cli` auf dem Rechner); zuletzt grün mit Firmware 0.3.0 |
+| Firmware kompilieren | `arduino-cli compile …` (siehe HANDOVER) | ⚠️ in dieser Runde **nicht gelaufen** (kein `arduino-cli` auf dem Rechner). HANDOVER führt den Befehl als „verifiziert“ (frühere Runde); `firmware/topf/` wurde in dieser Runde nicht geändert |
 | Test-PIN nicht im Build | `zcat < firmware/data/assets/index-*.js.gz \| grep -c "Test-PIN"` | ✅ 0 (der Hinweis steht nur im Dev-Server) |
 
 ## 2. QA-Admin gegen den Mock (`scripts/qa-admin.mjs`)
@@ -36,21 +36,27 @@ Aufruf: `bash scripts/dev.sh --port 5197 --strictPort &` und dann `node scripts/
 
 ## 3. Oberfläche (Headless-Chrome, 390 × 844, gegen den Mock)
 
-Werkzeug: `puppeteer-core` mit eigenem Wegwerf-Profil (gstack `/browse` war auf diesem Rechner nicht installiert). Geprüft per Bildschirmfoto:
+Werkzeug: `puppeteer-core` mit eigenem Wegwerf-Profil (gstack `/browse` war auf diesem Rechner nicht installiert). „Bild“ = Bildschirmfoto angesehen, „Text“ = Ergebnis aus dem Skript (URL, Statustext, Wert am Mock).
 
-| Ablauf | Ergebnis |
-| --- | --- |
-| `/demo` → „Admin-Modus“ → `/admin` (Ziffernblock, Tab Regulation aktiv) | ✅ |
-| Falsche PIN → „Falsche PIN. Noch 2 Versuche.“ | ✅ |
-| 3 Fehlversuche → „Zu viele Fehlversuche. Bitte N s warten.“, Ziffernblock gesperrt, zählt herunter; danach Login möglich | ✅ |
-| Richtige PIN → `/admin/panel`; Neuladen behält die Anmeldung (sessionStorage) | ✅ |
-| Ereignis „Tank Warnung“ → Rückmeldung unten, Mitteilungs-Banner, Live-Aktivität „< 1 Tag“, Chip „Demo-Modus aktiv“ unter der Insel | ✅ |
-| Chip auf allen Seiten mit Live-Aktivität (z. B. `/monitoring`), Tippen öffnet das Panel | ✅ |
-| „Sensor offline“ → Kachel „–“ und „Sensor offline“, Detailseite Bodenfeuchte ohne Zahl mit Hinweis, Mitteilung „Bodensensor offline“ | ✅ |
-| „App offline zeigen“ → Kacheln gedimmt, Mitteilung „Topf offline“ | ✅ |
-| Kalibrierung trocken 2800 / nass 2700 → Fehlermeldung, nichts gesendet | ✅ |
-| „Alles echt“ → Chip weg; „Abmelden“ → `/demo`, Token gelöscht | ✅ |
-| `/admin/panel` ohne Token → `/admin`; Token wird ungültig (401) → zurück zur PIN mit „Anmeldung abgelaufen“ | ✅ |
+| Ablauf | Beleg | Ergebnis |
+| --- | --- | --- |
+| `/demo` → „Admin-Modus“ → `/admin` (Ziffernblock, Tab Regulation aktiv) | Bild | ✅ |
+| Falsche PIN → „Falsche PIN. Noch 2 Versuche.“ | Bild | ✅ |
+| 3 Fehlversuche → „Zu viele Fehlversuche. Bitte N s warten.“, Ziffernblock gesperrt, zählt herunter; nach Ablauf Login möglich | Text | ✅ |
+| Richtige PIN → `/admin/panel` (alle Karten) | Bild | ✅ |
+| Neuladen behält die Anmeldung (sessionStorage) | Text | ✅ |
+| Ereignis „Tank Warnung“ → Rückmeldung unten, Mitteilungs-Banner, Live-Aktivität „< 1 Tag“, Chip „Demo-Modus aktiv“ unter der Insel | Bild | ✅ |
+| Bodenfeuchte simulieren, Regler auf 17 → `GET /api/state` meldet 17 | Bild + Text | ✅ |
+| Chip auf `/monitoring` sichtbar, Tippen öffnet `/admin/panel` | Bild + Text | ✅ |
+| „Sensor offline“ → Kachel „–“ + „Sensor offline“, Bodenfeuchte-Seite ohne Zahl mit Hinweis, Healthbar-Faktor „Sensor offline“ 0 %, Mitteilung „Bodensensor offline“ | Bild | ✅ |
+| „App offline zeigen“ → Kacheln gedimmt, Mitteilung „Topf offline“ | Bild | ✅ |
+| Kalibrierung trocken 2800 / nass 2700 → Fehlermeldung, nichts gesendet | Bild | ✅ |
+| „Alles echt“ → Chip weg, „Alle Werte echt“ | Bild | ✅ |
+| „Abmelden“ → `/demo`, Token gelöscht | Text | ✅ |
+| `/admin/panel` ohne Token → `/admin` (ohne Meldung); Token wird ungültig (401) → zurück zur PIN mit „Anmeldung abgelaufen“ | Text | ✅ |
+| „Einrichtung neu starten“ | – | nicht im Durchlauf (setzt Onboarding-Flag zurück, schaltet „App offline zeigen“ aus) |
+
+**Beobachtung:** „Alles echt“ (oder das Ende einer Simulation) kann eine abgeleitete Mitteilung auslösen, z. B. „Wassertank aufgefüllt“, weil die App den Wechsel vom simulierten zum echten Wert wie einen echten Zustandswechsel auswertet. Für die Vorführung harmlos, siehe `docs/demo-ablauf.md`.
 
 **Noch offen:** systematischer Vergleich aller Seiten mit den Figma-Bildern in `docs/figma-screens/` (Aufgabe G) und ein Test auf echten Handys (iOS Safari, Android Chrome) im Hotspot.
 

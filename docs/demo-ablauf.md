@@ -133,6 +133,7 @@ Gut zu wissen:
 Reihenfolge einhalten:
 
 1. **„Alles echt“** im Panel tippen. Das schaltet auch „App offline zeigen“ aus. Statuskarte zeigt „Alle Werte echt“.
+   Dabei kann noch ein Banner wie „Wassertank aufgefüllt“ oder „Pflanze wieder stabil“ erscheinen: Die App wertet den Sprung vom simulierten zum echten Wert wie einen echten Zustandswechsel aus. Das ist harmlos.
 2. **„Abmelden“** tippen.
    Achtung: „Abmelden“ allein setzt die Simulation **nicht** zurück. Dann bleibt der Chip „Demo-Modus aktiv“ auf allen Handys an und die Automatik gießt nicht.
 3. Für die nächste Vorführung: Abschnitt 2 erneut durchgehen. Dort wird mit „Einrichtung neu starten“ auch das Onboarding zurückgesetzt (nur auf diesem Handy).

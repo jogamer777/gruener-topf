@@ -102,8 +102,10 @@ r = await call('/api/water', { method: 'POST', body: { seconds: 60 } })
 check('Gießen mit seconds 60 wird auf 10 s begrenzt', r.status === 200 && (r.data.seconds ?? 10) <= 10, JSON.stringify(r.data))
 r = await call('/api/admin/led-test', { method: 'POST', token: t })
 check('LED-Test während Pumpe -> 409', r.status === 409, JSON.stringify(r.data))
+const before = (await call('/api/state')).data.pumpRemainingS
 r = await call('/api/water', { method: 'POST', body: {} })
-check('Zweites Gießen während Pumpe läuft: keine Verlängerung', r.status === 200 || r.status === 409 || r.status === 429, `${r.status} ${JSON.stringify(r.data)}`)
+const after = (await call('/api/state')).data.pumpRemainingS
+check('Zweites Gießen während Pumpe läuft verlängert nicht', before > 0 && after <= before, `vorher ${before} s, nachher ${after} s, Antwort ${r.status}`)
 await call('/api/water/stop', { method: 'POST' })
 r = await call('/api/water', { method: 'POST', body: {} })
 check('Gießen direkt nach Stopp -> 429 (Mindestpause)', r.status === 429 && r.data.retryAfterS > 0, `${r.status} ${JSON.stringify(r.data)}`)
@@ -120,8 +122,13 @@ r = await call('/api/admin/reset', { method: 'POST', token: t, body: { scope: 'a
 check('Reset all -> Werkseinstellung', r.status === 200 && r.data.config.ledMaxMa === 500 && r.data.config.mlPerSecond === 10 && !r.data.sim.active, JSON.stringify(r.data.config))
 
 // --- Tokens ---
-const t2 = (await login('0000'))
-check('Login nach Sperre (nach Ablauf) möglich', t2.status === 200 || t2.status === 423, `${t2.status}`)
+let t2 = await login('0000')
+if (t2.status === 423) {
+  console.log(`     (Sperre läuft noch ${t2.data.retryAfterS} s, warte …)`)
+  await sleep((t2.data.retryAfterS + 1) * 1000)
+  t2 = await login('0000')
+}
+check('Login nach Ablauf der Sperre möglich', t2.status === 200, `${t2.status}`)
 r = await call('/api/admin/logout', { method: 'POST', token: t })
 r = await call('/api/admin/state', { token: t })
 check('Nach Logout -> 401', r.status === 401)
