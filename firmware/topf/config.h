@@ -3,7 +3,19 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "0.2.0"
+#define FW_VERSION "0.3.0"
+
+// ---------- Lokale Einstellungen (gitignored, Repo ist öffentlich!) ----------
+// config.local.h überschreibt Werte dieser Datei (ADMIN_PIN, optional AP_PASSWORD). Vorlage: config.local.h.example.
+// Fehlt sie, gilt die Standard-PIN 0000 und die Firmware warnt beim Start auf der seriellen Schnittstelle.
+#if __has_include("config.local.h")
+#include "config.local.h"
+#endif
+#include "admin_auth.h"
+#ifndef ADMIN_PIN
+#define ADMIN_PIN "0000"
+#endif
+static_assert(adminauth::pinFormatOk(ADMIN_PIN), "ADMIN_PIN muss aus 4 bis 8 Ziffern bestehen (config.local.h)");
 
 // ---------- WLAN (Hotspot) ----------
 #define AP_SSID "Gruener-Topf"
@@ -38,6 +50,11 @@ const unsigned long PAUSE_MS = 20UL * 60 * 1000;  // Sperrzeit zwischen automati
 constexpr unsigned long MAX_PUMPZEIT_MS = 10000;
 // LED-Helligkeit (0–255) während die Pumpe läuft (≈ 40 %), gilt für Ring und Leuchtstäbe
 const int LED_BRIGHTNESS_PUMPE = 102;
+// Admin-LED-Test (POST /api/admin/led-test): Farbdurchlauf in 5 Schritten à 1 s, höchstens 5 s, Helligkeit wie bei laufender Pumpe.
+// Das FastLED-Stromlimit (Kalibrierung ledMaxMa, höchstens 500 mA) gilt zusätzlich.
+constexpr unsigned long LED_TEST_MS = 5000;
+const int LED_BRIGHTNESS_TEST = 102;
+static_assert(LED_TEST_MS <= 5000, "LED-Test darf höchstens 5 s dauern");
 // Der LED-Ring ist Tank-/Statusanzeige mit fester Helligkeit (0–255); rimlight.value regelt nur die Leuchtstäbe
 const int RING_BRIGHTNESS = 255;
 

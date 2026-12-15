@@ -1,0 +1,17 @@
+// Lokale Einstellungen für das Gerät. NICHT committen: Das Repo ist öffentlich!
+//
+// So geht es:
+//   cp firmware/topf/config.local.h.example firmware/topf/config.local.h
+//   dann in der Kopie die PIN ändern und neu kompilieren/flashen.
+// Die Kopie `config.local.h` steht in .gitignore und bleibt auf diesem Rechner.
+//
+// Fehlt `config.local.h`, nimmt die Firmware die Standard-PIN "0000" und warnt beim Start auf der seriellen Schnittstelle.
+// Die PIN schützt nur den Admin-Modus (Simulation, Kalibrierung) vor versehentlichem Verstellen. Das WLAN ist offen und
+// HTTP unverschlüsselt, also ist sie KEIN Schutz gegen Angreifer in WLAN-Reichweite (siehe docs/hardware.md).
+#pragma once
+
+// Admin-PIN: 4 bis 8 Ziffern, als Text in Anführungszeichen. Dieser Wert ist nur ein Platzhalter, bitte ändern!
+#define ADMIN_PIN "0000"
+
+// Optional: WLAN-Passwort des Hotspots (mindestens 8 Zeichen, sonst bleibt das WLAN offen).
+// #define AP_PASSWORD "bitte-aendern"
