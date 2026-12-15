@@ -11,7 +11,7 @@ Legende: `[ ]` offen · `[~]` in Arbeit (Agent nennen) · `[x]` fertig
 ## Phase 1 – parallel (unabhängig voneinander)
 - [ ] **A Design-Analyst:** Figma lesen → `docs/design-spec.md` (Tokens, Screens, Komponenten, Abstände), Lückenliste gegenüber `app/`
 - [ ] **B API/Vertrag:** `docs/api.md`, TS-Typen `app/src/api/types.ts`, Mock-Server im Vite-Dev (`app/vite.mock.ts`), `scripts/dev.sh`
-- [ ] **C Firmware-Basis:** `firmware/topf/` (AP `Gruener-Topf`, DNS-Captive-Portal, WebServer, LittleFS, `/api/state` mit echten Sensorwerten), `arduino-cli compile` für `esp32:esp32:XIAO_ESP32S3`
+- [x] **C Firmware-Basis:** `firmware/topf/` (AP `Gruener-Topf`, DNS-Captive-Portal, WebServer, LittleFS, `/api/state` mit echten Sensorwerten), `arduino-cli compile` für `esp32:esp32:XIAO_ESP32S3`
 - [ ] **D Web-Build:** HashRouter, lokale Schrift (Manrope woff2), Bilder verkleinern (monstera.png 1,8 MB), gzip-Build nach `firmware/data/`, Größenbudget-Check, `scripts/build-web.sh`
 
 ## Phase 2 – parallel (baut auf A + B auf)
