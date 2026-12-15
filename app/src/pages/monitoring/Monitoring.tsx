@@ -91,18 +91,18 @@ export default function Monitoring() {
         <MetricCard to="/monitoring/humidity" label={LABELS.moisture.title} disabled={dim}>
           <TubeGauge
             className="absolute top-[13px] left-[23px] h-[147px] w-[35px]"
-            fill={(state?.moisturePct ?? 0) / 100}
+            fill={state && state.moistureValid !== false ? state.moisturePct / 100 : 0}
             color="var(--humidity)"
             roundedFill
           />
           <span className="absolute bottom-[31px] left-[70px] text-metric font-bold tracking-[-0.02em]">
-            {state ? `${Math.round(state.moisturePct)}%` : '–'}
+            {state && state.moistureValid !== false ? `${Math.round(state.moisturePct)}%` : '–'}
           </span>
           <h2 className="absolute top-[16px] right-[17px] m-0 text-right text-card-title font-bold tracking-[-0.01em] whitespace-pre-line">
             {breakTitle(LABELS.moisture.titleBroken)}
           </h2>
           <span className="absolute right-[17px] bottom-[17px] text-[17px] leading-6 font-bold text-primary">
-            {state ? MOISTURE_HINT[moistureLevel(state)] : ''}
+            {!state ? '' : state.moistureValid === false ? LABELS.moisture.sensorOffline : MOISTURE_HINT[moistureLevel(state)]}
           </span>
         </MetricCard>
 

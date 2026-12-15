@@ -88,7 +88,8 @@ function SettingCard({ settingKey, locked, onChange }: SettingCardProps) {
     const on = setting.auto ? (state?.light.on ?? true) : setting.value > 0
     subtitle = `${mode} · Pflanzenlicht ${on ? 'an' : 'aus'}`
   } else if (settingKey === 'moisture') {
-    subtitle = `${mode} · Erde jetzt ${state ? `${state.moisturePct} %` : '–'}`
+    const now = !state ? '–' : state.moistureValid === false ? LABELS.moisture.sensorOffline : `${state.moisturePct} %`
+    subtitle = `${mode} · Erde jetzt ${now}`
   } else {
     subtitle = `${mode} · nur Demo, ohne Wirkung`
   }

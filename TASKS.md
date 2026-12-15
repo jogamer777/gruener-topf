@@ -47,16 +47,17 @@ Legende: `[ ]` offen · `[~]` in Arbeit (Agent nennen) · `[x]` fertig
 Details: `docs/admin-modus.md` (Konzept) und Abschnitt „Admin“ in `docs/api.md` (Vertrag v1.2, kommt von AD-FW).
 Reihenfolge: erst F und E0 mergen, dann AD-FW, danach AD-UI (+ Einstieg über E2 `/demo`).
 - [x] **AD-FW:** Vertrag v1.2, Firmware (PIN-Login + Token + Sperre, Simulation aller Faktoren, Ereignis-Presets, Kalibrierung), Mock, Host-Tests – Branch `agent/ad-fw`, am Gerät noch nicht getestet
-- [ ] **AD-UI:** `/admin` (PIN-Ziffernblock) und `/admin/panel`, globaler „Demo-Modus aktiv“-Chip, Einstieg aus `/demo`
-- [ ] **QA-Admin:** Fehlversuche, Token-Ablauf, Limits unter Simulation, keine PIN im öffentlichen Verlauf
+- [x] **AD-UI** (Branch `agent/ad-ui`): `/admin` (PIN-Ziffernblock, Sperr-Countdown) und `/admin/panel` (Ereignisse, Simulation je Faktor, Topf-Aktionen, Kalibrierung, Einrichtung neu starten, „App offline zeigen“), globaler „Demo-Modus aktiv“-Chip unter der Live-Aktivität, `moistureValid` → „Sensor offline“, Einstieg aus `/demo`
+- [x] **QA-Admin:** Fehlversuche, Token-Ablauf (Host-Test), Limits unter Simulation, keine PIN im öffentlichen Verlauf → `docs/qa.md`, `scripts/qa-admin.mjs` (37/37 gegen den Mock)
 - PIN nie im Repo: `firmware/topf/config.local.h` (gitignored), Vorlage `config.local.h.example`
 
 ## Phase 3
-- [ ] **G QA:** `/browse` bei 390 px, Vergleich mit Figma, Lint/Typecheck/Build, Firmware-Compile → `docs/qa.md`
-- [ ] **H Doku:** `HANDOVER.md` final, `docs/demo-ablauf.md`, `docs/hardware.md`, README
+- [x] **P1 Polish** (Branch `agent/p1-polish` + Supervisor): Mitteilungen app-weit, Offline-Banner auf Detailseiten, Tab Regulation aktiv auf `/demo`/`/admin*`, Altteile entfernt (`MainLayout`, `ui/circles`, `Placeholder`, `shapes.webp`, alte SVGs)
+- [~] **G QA:** Lint/Typecheck/Build/Host-Tests und Admin-Oberfläche erledigt (`docs/qa.md`). Offen: Vergleich aller Seiten mit `docs/figma-screens/` bei 390 px, Firmware-Compile (auf dem letzten Rechner fehlte `arduino-cli`), echte Handys im Hotspot
+- [~] **H Doku:** `docs/demo-ablauf.md`, README, `docs/qa.md` erledigt; `HANDOVER.md` laufend gepflegt
 
 ## Phase 4 – Supervisor
-- [ ] Merge aller Branches nach `main`, Gesamtbuild
+- [x] Merge aller Branches nach `main`, Gesamtbuild (Stand 2026-12-15: P1-Polish, AD-UI)
 - [ ] `scripts/flash.sh` (nur nach Bestätigung am Gerät ausführen)
 - [ ] Übergabetest: frischer `git clone` + HANDOVER.md → Build klappt
 - [ ] Release-Tag

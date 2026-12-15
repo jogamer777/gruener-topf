@@ -6,6 +6,8 @@
  * Alle Links in Seiten relativ oder per absolutem Pfad (`/monitoring/tank`), nie mit `http://…`.
  */
 import { Navigate, Route, Routes } from 'react-router'
+import AdminLogin from './pages/admin/AdminLogin'
+import AdminPanel from './pages/admin/AdminPanel'
 import DemoSettings from './pages/demo/DemoSettings'
 import Intro from './pages/intro/Intro'
 import Healthbar from './pages/monitoring/Healthbar'
@@ -32,6 +34,8 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<RootRedirect />} />
+      <Route path="/admin" element={<AdminLogin />} />
+      <Route path="/admin/panel" element={<AdminPanel />} />
       <Route path="/demo" element={<DemoSettings />} />
       <Route path="/intro" element={<Intro />} />
       <Route path="/monitoring" element={<Monitoring />} />

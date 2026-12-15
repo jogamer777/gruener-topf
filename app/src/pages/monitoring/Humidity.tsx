@@ -22,15 +22,19 @@ export default function Humidity() {
   const { state } = useDeviceState()
   const series = useMoistureSeries()
   const now = useNow(30_000)
-  const value = state?.moisturePct ?? 0
+  // v1.2: Sensor offline (Admin-Simulation) -> keine Zahl, keine Bewertung
+  const valid = state !== null && state.moistureValid !== false
+  const value = valid ? state.moisturePct : 0
   const band = state ? moistureBand(state) : { min: 35, max: 70 }
-  const level = state ? moistureLevel(state) : null
+  const level = valid ? moistureLevel(state) : null
   const hint =
-    level === 'trocken' && state?.settings.moisture.auto
-      ? 'Die Erde ist zu trocken. Der Topf gießt gleich selbst.'
-      : level
-        ? HINTS[level]
-        : ''
+    state && !valid
+      ? `${LABELS.moisture.sensorOffline}: Der Topf bekommt gerade keinen Messwert. Automatisches Gießen pausiert.`
+      : level === 'trocken' && state?.settings.moisture.auto
+        ? 'Die Erde ist zu trocken. Der Topf gießt gleich selbst.'
+        : level
+          ? HINTS[level]
+          : ''
   const lastWatered =
     state && state.lastWateredAgoMin !== null
       ? `Zuletzt gegossen ${formatAgo(now - state.lastWateredAgoMin * 60_000, now)}${state.lastWateredMl ? ` · ${Math.round(state.lastWateredMl)} ml` : ''}`
@@ -66,9 +70,9 @@ export default function Humidity() {
         </span>
         <span
           className="absolute left-[264px] -translate-y-1/2 text-[45px] leading-none font-bold tracking-[-0.02em]"
-          style={{ top: `${100 - value}%` }}
+          style={{ top: valid ? `${100 - value}%` : '50%' }}
         >
-          {state ? `${Math.round(value)}%` : '–'}
+          {valid ? `${Math.round(value)}%` : '–'}
         </span>
       </div>
 
