@@ -15,6 +15,11 @@ Legende: `[ ]` offen · `[~]` in Arbeit (Agent nennen) · `[x]` fertig
 - [x] **D Web-Build:** HashRouter, lokale Schrift (Manrope woff2), Bilder verkleinern (monstera.png 1,8 MB), gzip-Build nach `firmware/data/`, Größenbudget-Check, `scripts/build-web.sh`
 
 ## Phase 2 – parallel (baut auf A + B auf)
+- [x] **Fundament E0** (Agent E0, Branch `agent/e0-foundation`): Voraussetzung für E1–E3
+  - [x] Tokens (`colors.css` inkl. Dark vorbereitet, `index.css`), Inter lokal statt Manrope
+  - [x] `AppShell`, `TabBar`, `LiveIsland`, `ui/{BackButton,Card,Button,Toggle,Chip,PageTitle}`
+  - [x] `useDeviceState` + `DeviceStateProvider` (ein Polling), `sendTime()`-Platzhalter, `lib/health.ts`, `lib/labels.ts`
+  - [x] `router.tsx` mit allen Routen und Platzhalterseiten, `Navbar` und Test-Platzhalter entfernt
 - [ ] **E1 Frontend Home:** Live-Daten (Healthbar, Temperatur, Tank) per Polling
   - [ ] E1 Komponenten: `RingGauge`, `TubeGauge`, `MetricCard` (`components/monitoring/`)
   - [ ] E1 `/monitoring` Übersicht mit 5 Kacheln, Glocke, Offline-Variante (`259:131`, `2019:716`)
@@ -30,7 +35,7 @@ Legende: `[ ]` offen · `[~]` in Arbeit (Agent nennen) · `[x]` fertig
   - [ ] E2 `/regulation/watering` Ruhe/Läuft/Fertig (`2016:541`, `2016:610`, `2016:679`)
   - [ ] E2 `/demo` Einstellungen (Demo) (`2008:362`)
 - [ ] **E3 Frontend Onboarding:** Verbindungs- und Wasserschritt echt anbinden, fehlende Screens aus Figma
-  - [ ] E3 Fundament zuerst: Tokens (`colors.css`, Dark), `AppShell`, `TabBar`, `LiveIsland`, `Card`, `Button`, `Toggle`, `Chip`, `BackButton`, `router.tsx`
+  - [x] E3 Fundament zuerst: durch Fundament E0 erledigt (siehe oben)
   - [ ] E3 Onboarding `/onboarding/*`: Start, Verbinden (WLAN statt Bluetooth), Pflanze, Bestätigung, Wasser, Fertig (`259:4`–`259:69`, `261:330`–`261:415`)
   - [ ] E3 Konfiguration Automatik/Manuell (`2018:631`, `2018:655`)
   - [ ] E3 Topf nicht gefunden (`2018:685`)

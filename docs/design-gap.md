@@ -269,3 +269,21 @@ Reihenfolge innerhalb E3: Fundament → Intro → Onboarding-Schritte → Konfig
 5. Zwischenstufe der Healthbar zwischen „Stabil“ (88 %) und „Kritisch“ (27 %) fehlt im Design – Schwellen und Farbe festlegen?
 6. Tankgröße/Portion: Design „0,9 l“ und „150 ml“, Lite 400 ml / 60 ml – echte Werte zeigen (Empfehlung)?
 7. Soll das Dark-Theme umgesetzt werden (im Prototyp vorhanden, nur über „Einstellungen (Demo)“ schaltbar)?
+
+---
+
+## 7. Stand Fundament (E0, 2026-12-15)
+
+Umgesetzt nach 5.0 (Branch `agent/e0-foundation`), Details in `HANDOVER.md` Abschnitt „Frontend-Struktur“:
+- **Schrift/Tokens:** Inter lokal (latin + latin-ext), Manrope entfernt; Farben in `colors.css` (Light aktiv, Dark unter `[data-theme="dark"]` vorbereitet, nicht aktiviert), Radien, Typo-Skala, Übergangszeiten in `index.css`.
+- **Beschriftungen (Nutzerentscheidung):** `lib/labels.ts`: „Luftfeuchtigkeit“ -> **Bodenfeuchte**, „Temperatur“ -> **Gerätetemperatur** mit Chip **Demo**. Damit sind Offene Fragen 1, 2, 3 und 7 beantwortet (Inter; ehrliche Namen; Uhrzeit vom Handy erlaubt, Hook `sendTime()` bereit; Dark später). Offen bleiben 4–6.
+- **Komponenten:** wie Tabelle 5.0 (zusätzlich `layout/Placeholder.tsx`, `lib/{cn,format,health,labels}.ts`, `Button`-Varianten `action` und `pill`, `Chip`-Töne `danger`/`stabil`/`hinweis`/`kritisch`).
+- **Routing:** `router.tsx` mit allen Routen aus 5.1–5.3, jede Seite ein Platzhalter im `AppShell` mit Figma-Node-ID; `/` leitet vorerst auf `/monitoring` (E3 setzt die Erststart-Regel in `pages/RootRedirect.tsx`).
+- **Healthbar-Stufen:** ≥ 70 stabil, 40–69 **Hinweis** (Entscheidung E0: Pille in mattem Koralle, Text `#7A3A22`), < 40 kritisch. Live-Aktivität: kritisch vor Warnung (Tank < 30 %) vor stabil.
+
+**Abweichungen von Figma (bewusst):**
+- Live-Aktivität „kritisch“: drittes Feld zeigt **Bodenfeuchte** statt „Trend −42 %“ (es gibt noch keinen Verlauf; E1 kann den Wert nachrüsten). „Temp.“ heißt **Gerätetemp.** (Lite). „Wasser 3 Tage“ ist eine Schätzung (120 ml/Tag, `lib/health.ts`), unter 1 Tag steht „< 1 Tag“.
+- Kein Home-Indicator-Streifen und kein Muster beim Überscrollen; auf Geräten mit Safe-Area wird die Tab-Leiste um `env(safe-area-inset-bottom)` höher.
+- Seitentitel in Inter statt Helvetica Neue: Laufweite je Größe von Hand angeglichen (Breite und Oberkante der Titel gegen die Figma-Screens bei 402 px gemessen, Abweichung ≤ 2 px); Strichstärke wirkt in Inter minimal kräftiger.
+- Tab-Leiste: Maße (402 × 59, Icon-Scheibe 34 px bei y = 842) decken sich mit Figma; Beschriftung nur als `aria-label`.
+
