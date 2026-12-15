@@ -30,7 +30,7 @@ export default function PlantConfirmation() {
           Deine Pflanze
         </div>
         <div className="border border-secondary size-120 max-w-full aspect-square shrink-0 bg-tertiary rounded-full overflow-hidden">
-          <img src="/monstera.png" alt="plant" className="size-full object-cover" />
+          <img src="monstera.webp" alt="plant" className="size-full object-cover" />
         </div>
       </div>
 
