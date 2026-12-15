@@ -1,6 +1,6 @@
 # HANDOVER.md – Stand für die nächste Claude-Instanz
 
-*Zuletzt aktualisiert: 2026-12-15 (Fundament E0, API v1.1/Firmware-Steuerung F, Admin-Modus v1.2 AD-FW).* Bitte bei jeder größeren Änderung pflegen.
+*Zuletzt aktualisiert: 2026-12-15 (Fundament E0, API v1.1/Firmware-Steuerung F, Admin-Modus v1.2 AD-FW, P1-Polish, Admin-Oberfläche AD-UI, QA-Admin).* Bitte bei jeder größeren Änderung pflegen.
 
 ## Worum geht es?
 Schulprojekt „Grüner Topf“: smarter Pflanztopf. Das **Lite-Gerät** (XIAO ESP32-S3, bereits gelötet) soll bei der Vorführung ohne Router funktionieren:
@@ -18,8 +18,8 @@ app/            React 19 + TS + Vite 8 + Tailwind 4 + react-router 7 (HashRouter
 firmware/topf/  ESP-Sketch: topf.ino, hardware.*, net.*, api.*, config.h, logic.h, admin_auth.h, sim.h, partitions.csv (nicht auf dem Gerät getestet); lokal: config.local.h (gitignored, PIN)
 firmware/legacy/Topf_Lite.ino   bisherige Firmware ohne WLAN (Referenz für Pin-, Pumpen-, Tank-Logik)
 firmware/data/  Build-Ausgabe der App (gzip), gitignored
-docs/           api.md, design-spec.md, hardware.md, demo-ablauf.md, qa.md
-scripts/        build-web.sh, flash.sh, dev.sh
+docs/           api.md, admin-modus.md, design-spec.md, design-gap.md, hardware.md, demo-ablauf.md, qa.md
+scripts/        build-web.sh, check-offline.sh, flash.sh, dev.sh, qa-admin.mjs
 ```
 
 ## Figma
@@ -35,7 +35,7 @@ scripts/        build-web.sh, flash.sh, dev.sh
 ## Befehle (bitte ergänzen, sobald verifiziert)
 ```bash
 # App
-cd app && npm ci && npx tsc -b && npm run lint   # verifiziert (1 bekannte Lint-Warnung in HalfCircleGrid.tsx)
+cd app && npm ci && npx tsc -b && npm run lint   # verifiziert, 0 Warnungen
 cd app && npm run lint && npm run build
 ./scripts/dev.sh                       # Dev-Server MIT Mock-API (verifiziert), Port 5173; Extra-Optionen z. B. --port 5199 --strictPort
 curl -s localhost:5173/api/state       # Mock testen, Endpunkte siehe docs/api.md
@@ -45,8 +45,8 @@ bash scripts/build-web.sh        # npm ci + lint + build, dist -> firmware/data/
 bash scripts/check-offline.sh    # prüft firmware/data/ (entpackt) auf externe http(s)://-Referenzen
 cd app && npm run preview -- --port 4177   # Build lokal ansehen: http://localhost:4177/#/onboarding
 ```
-Stand: `firmware/data/` = 309821 Bytes (≈ 300 KB; Budget 1,5 MB, Stand Fundament E0). Dateien: `index.html.gz`, `assets/index-*.js.gz` (91 KB), `assets/style-*.css.gz`,
-zwei Inter-woff2 (latin + latin-ext, ≈ 48/85 KB, nicht gzippt), `monstera.webp` (40 KB), `shapes.webp` (34 KB), SVGs als `.gz`.
+Stand: `firmware/data/` = 365595 Bytes (≈ 357 KB; Budget 1,5 MB, Stand AD-UI). Dateien: `index.html.gz`, `assets/index-*.js.gz`, `assets/style-*.css.gz`,
+zwei Inter-woff2 (latin + latin-ext, ≈ 48/85 KB, nicht gzippt), `bauhaus-*.webp`, `favicon.svg.gz` (alte SVGs und `shapes.webp` sind entfernt).
 Der ESP muss `*.gz` mit `Content-Encoding: gzip` ausliefern und den MIME-Typ aus dem Namen ohne `.gz` ableiten (`.woff2` → `font/woff2`, `.webp` → `image/webp`).
 
 Bilder neu erzeugen (Originale in `docs/assets-original/`; `sharp` ist devDependency, `cwebp`/`magick` fehlen auf dem Mac):
@@ -71,6 +71,9 @@ T=$(curl -s -X POST -H 'Content-Type: application/json' -d '{"pin":"0000"}' loca
 curl -s -X POST -H 'Content-Type: application/json' -H "X-Admin-Token: $T" -d '{"name":"tank_warning"}' localhost:5197/api/admin/event
 curl -s -X POST -H 'Content-Type: application/json' -H "X-Admin-Token: $T" -d '{"moisturePct":20}' localhost:5197/api/admin/sim
 curl -s -X POST -H "X-Admin-Token: $T" localhost:5197/api/admin/reset   # alles zurück auf echt/Werkseinstellung
+# QA-Admin gegen den Mock (37 Prüfungen; löst absichtlich die PIN-Sperre aus, setzt den Mock zurück). Node statt python3.11:
+bash scripts/dev.sh --port 5197 --strictPort &   # danach nur diesen Prozess beenden
+node scripts/qa-admin.mjs http://localhost:5197   # verifiziert 2026-12-15: 37 OK, 0 FAIL
 # Admin-PIN am echten Gerät setzen (die Datei ist gitignored, NIE committen; Repo ist öffentlich):
 cp firmware/topf/config.local.h.example firmware/topf/config.local.h   # dann dort ADMIN_PIN ändern (4–8 Ziffern)
 # Firmware (arduino-cli, ESP32-Core 3.3.x, FQBN esp32:esp32:XIAO_ESP32S3)
@@ -100,8 +103,11 @@ scripts/flash.sh build-fs
 - Schrift: **Inter** als Variable Font aus `@fontsource-variable/inter` (eigene `@font-face` in `app/src/index.css`, Familienname `Inter`, 100–900, latin + latin-ext, woff2). Kein Google-Fonts-Import. Manrope und Helvetica Neue (Lizenz) werden nicht verwendet.
 - Bilder im Code ohne führenden Slash (`monstera.webp`), da `base: './'` und die App immer unter `/` liegt. CSS-`url('/shapes.webp')` schreibt Vite automatisch um.
 - `check-offline.sh` whitelistet nur inerte Strings (w3.org-Namespaces, react.dev/errors, reactrouter.com-Hinweistexte, `http://localhost`, tailwindcss.com-Lizenzkommentar).
-- Vite-Config: Mock-API ist als Kommentar vorbereitet (`// import { mockApi } from './vite.mock'`, `// mockApi()`), der Supervisor schaltet sie beim Merge ein.
-- `oxlint` meldet eine bestehende Warnung (`Math.random` in `HalfCircleGrid.tsx`), kein Fehler.
+- Vite-Config: Mock-API ist eingebunden (`mockApi()` in `app/vite.config.ts`, nur Dev-Server, `apply: 'serve'`); `scripts/dev.sh` ruft einfach `npx vite`.
+- `oxlint` ist seit dem Aufräumen ohne Warnung (die `Math.random`-Warnung kam aus dem entfernten `ui/circles`).
+- **Rechner ohne Werkzeuge (Stand 2026-12-15):** Auf dem letzten Arbeitsrechner fehlten `arduino-cli`, `python3.11`, `gh` und gstack `/browse`. Ersatz: QA-Skripte in Node (`scripts/qa-admin.mjs`), Sichtprüfung mit `puppeteer-core` + installiertem Chrome headless und **eigenem Wegwerf-Profil** in einem Temp-Ordner (nicht im Repo, nicht `claude-in-chrome`, nie das Browserprofil des Nutzers). Firmware-Compile war dort nicht möglich.
+- **Commit-Identität:** Das Repo ist öffentlich; alle Commits laufen als `jogamer777 <jogamer777@users.noreply.github.com>`. Auf einem neuen Rechner vor dem ersten Commit repo-lokal setzen (`git config user.name/user.email`), sonst landen Klarname und private Mail im Verlauf.
+- **Pushen:** HTTPS braucht Zugangsdaten des Repo-Besitzers (kein `gh`-Login vorhanden); ohne sie nur lokal committen und den Nutzer fragen.
 
 ## Frontend-Struktur (Fundament E0, 2026-12-15)
 Alles unter `app/src/`. Neue Seiten füllen nur **vorhandene Seitendateien**, `router.tsx` bleibt unverändert.
@@ -109,9 +115,9 @@ Alles unter `app/src/`. Neue Seiten füllen nur **vorhandene Seitendateien**, `r
 | Was | Wo |
 |---|---|
 | Routen (eine Zeile je Route, alphabetisch, ALLE aus `docs/design-gap.md` 5.1–5.3, HashRouter in `App.tsx`) | `router.tsx` (Komponente `AppRoutes`) |
-| Seiten (derzeit Platzhalter mit Figma-Node-ID) | `pages/monitoring/*` (E1), `pages/regulation/*`, `pages/demo/*` (E2), `pages/onboarding/*`, `pages/intro/*`, `pages/RootRedirect.tsx` (E3) |
+| Seiten | `pages/monitoring/*` (E1), `pages/regulation/*`, `pages/demo/*` (E2), `pages/onboarding/*`, `pages/intro/*`, `pages/RootRedirect.tsx` (E3), `pages/admin/*` (AD-UI) |
 | Seitenrahmen mit Live-Aktivität, Tab-Leiste, Titel, Zurück | `components/layout/AppShell.tsx` (Props: `title`, `back`, `action`, `tone`, `liveIsland`, `tabBar`, `titleSize`) |
-| Bausteine | `components/layout/{TabBar,LiveIsland,Placeholder}.tsx`, `components/ui/{BackButton,Card,Button,Toggle,Chip,PageTitle}.tsx` |
+| Bausteine | `components/layout/{TabBar,LiveIsland,NotificationProvider,NotificationBanner}.tsx`, `components/ui/{BackButton,Card,Button,Toggle,Chip,PageTitle}.tsx`, `components/admin/*` |
 | Farben/Radien/Typo/Schatten/Übergänge | `colors.css` (Variablen, Dark unter `[data-theme="dark"]`, **nicht aktiv**), `index.css` (`@theme`) |
 | Gerätedaten | `hooks/useDeviceState.ts` (`useDeviceState()`), `hooks/DeviceStateProvider.tsx` (EIN Polling), dünne Hülle um `api/useTopf.ts` |
 | Beschriftungen | `lib/labels.ts` (`LABELS`, `SETTING_TITLES`, …) |
@@ -130,11 +136,11 @@ Karten stehen mit `px-[17px]` Seitenrand in einem Container (Karte setzt keinen 
 
 **Dark-Theme:** Tokens sind vorbereitet (`[data-theme="dark"]` in `colors.css`), aber nicht aktiviert, kein Umschalter (Nutzerentscheidung: später). Farb-Utilities: `bg-bg`, `bg-card`, `bg-surface` (= Variable `--white`), `text-ink`, `text-primary`, `bg-secondary`, `bg-mint`, Signalfarben `bg-humidity|tank|temp|danger|coral|light-fill` usw. Alte Namen (`bg-tertiary`, `bg-quaternary`, `text-text-*`) bleiben nur für die Übernahme-Seiten.
 
-**Uhrzeit:** `DeviceStateProvider` schickt einmalig beim ersten erfolgreichen Abruf `POST /api/time` (`{epochMs, utcOffsetMin}`, `api/client.ts: sendTime`). Fehler werden still ignoriert, bis Agent F den Endpunkt ergänzt (Vertrag: `docs/api.md`).
+**Uhrzeit:** `useTopf()` (`syncTime`) schickt `POST /api/time` (`{epochMs, utcOffsetMin}`, `api/client.ts: sendTime`), wenn der Topf keine Zeit hat (`timeSet` false, z. B. nach Neustart), sie um mehr als 2 min abweicht oder 10 min vergangen sind; Fehler werden still ignoriert. Im Admin-Panel gibt es zusätzlich den Knopf „Uhrzeit“.
 
 **Zustände ansehen (nur Dev-Server):** `http://localhost:5173/?mock=stabil|warnung|kritisch|offline#/monitoring` überlagert Gesundheit/Tank/Offline in `useDeviceState` (`hooks/deviceStateMock.ts`); im Build entfällt der Code.
 
-**Alte Übernahme-Seiten:** `pages/home/Home.tsx` und `regulation/detail/{Slider.tsx,settings.ts}` sind nicht mehr geroutet und dienen E1/E2 als Vorlage (jeweils löschen, wenn übernommen). Der alte Inhalt von `Regulation.tsx`/`RegulationDetail.tsx` steht in `git show cea533b:app/src/pages/regulation/…`. Die alten Onboarding-Seiten (`pages/onboarding/steps/*`, `Onboarding.tsx`) und das Monstera-Foto sind durch E3 entfernt; übrig sind `components/layout/MainLayout.tsx` und `components/ui/circles/*` (Halbkreis-Muster als CSS, vom Onboarding nicht mehr genutzt; die Seiten verwenden das Bauhaus-Bild).
+**Alte Übernahme-Seiten:** alle entfernt (Home, Slider, alte Onboarding-Schritte, `MainLayout`, `ui/circles`, `Placeholder`, `shapes.webp`). Der alte Inhalt von `Regulation.tsx`/`RegulationDetail.tsx` steht bei Bedarf in `git show cea533b:app/src/pages/regulation/…`.
 
 ### Regulation (E2, 2026-12-15)
 Dateien: `pages/regulation/{Regulation,Watering}.tsx`, `pages/regulation/detail/RegulationDetail.tsx` (eine Datei, Prop `settingKey`), `pages/demo/DemoSettings.tsx`; Bausteine `components/regulation/{Regler,MiniRegler,ReglerTrack,ReglerIcons,useRegler,ModeSwitch,LightSwitch,WaterButton,SettingRow,useWatering}`, Helfer `lib/regulation.ts` (Stufen, Zeitformat, „vor 2 Std.“), `lib/regulationDemo.ts` (Demo-Schalter „Sprühnebel“, `localStorage`).
@@ -161,26 +167,31 @@ Dateien: `pages/regulation/{Regulation,Watering}.tsx`, `pages/regulation/detail/
 ### Monitoring (E1, `agent/e1-monitoring`)
 Seiten `pages/monitoring/*`, Bausteine `components/monitoring/*` (`RingGauge`, `TubeGauge`, `MetricCard`, `LightBars`, `DayCard`, `FactorRow`, `TipCard`, `OfflineBanner`, `NotificationItem`, `NotificationBanner`, `MonitoringShell` = `AppShell` + Banner + Auswertung der Zustandswechsel, `WideButton`, `HealthHistory`, `HistoryChart`).
 - **Logik** (alles reine Funktionen, leicht änderbar): `lib/monitoringScores.ts` (Faktoren Wasser/Licht/Gerätetemp./Bodenfeuchte, Idealbereich = Gießschwelle bis 70 %, Tipps), `lib/monitoringLight.ts` (Lichtplan -> Tagesdarstellung), `lib/events.ts` (Mitteilungen), `lib/monitoringHistory.ts` + `hooks/monitoring*.ts` (App-Verlauf), `lib/monitoringFormat.ts`.
-- **Mitteilungen:** `diffEvents()` vergleicht einen gespeicherten Schnappschuss mit dem neuen Zustand (Tank niedrig/aufgefüllt, kritisch/wieder stabil, offline/online, gegossen, Lichtphase). Speicher `localStorage` (`gt.events` max. 50, `gt.events.snapshot`, `gt.events.readAt`, `gt.notify.tank`). Es laufen nur Seiten unter `/monitoring` (`MonitoringShell` -> `useMonitoringTracker`); der Schnappschuss holt Wechsel nach. Besser wäre einmal global in `App.tsx` (nicht E1-Bereich). Das State-Feld `notice` (`{seq,kind}`) steht noch nicht in `docs/api.md` und wird ignoriert.
+- **Mitteilungen:** `diffEvents()` vergleicht einen gespeicherten Schnappschuss mit dem neuen Zustand (Tank niedrig/aufgefüllt, kritisch/wieder stabil, offline/online, gegossen, Lichtphase). Speicher `localStorage` (`gt.events` max. 50, `gt.events.snapshot`, `gt.events.readAt`, `gt.notify.tank`). Seit P1 läuft die Auswertung app-weit (`components/layout/NotificationProvider.tsx` in `App.tsx` -> `useMonitoringTracker`), das Banner erscheint überall außer im Onboarding. Admin-Ereignisse kommen über `notice` (`{seq,kind}`, Vertrag v1.2), je `seq` einmal (`noticeEvent()` in `lib/events.ts`).
 - **Verlauf:** Healthbar 7 Tage = Tagesmittel in `gt.health.days`; Bodenfeuchte = `GET /api/history` (4 h), sonst `gt.moisture.log` (alle 5 min, 48 Punkte). Beides ist App-Sammlung und wird so beschriftet, nicht als Sensorhistorie.
 - **Lichtzyklus:** Der Topf kennt nur einen täglichen Plan (`state.light`); alle sieben Tage zeigen denselben Plan. Plan aus = graue Säulen „Keine Zeitangaben“.
 - **Tank:** „noch X Gießvorgänge“ = `floor(tankMl / portionMl)` (Schätzung, Tank wird berechnet). Warnung bei `isTankLow()` (< 30 %, wie die Live-Aktivität). „Jetzt Wasser auffüllen“ fragt zur Sicherheit zweimal (setzt den Tank per `refill()` auf voll).
 - Vorschau: `?mock=stabil|warnung|kritisch|offline#/monitoring`; beim Wechsel zwischen Vorschauen entstehen echte Mitteilungen (Banner). Zum Zurücksetzen `localStorage.clear()`.
 
-## Nächste Schritte (Stand 2026-12-15, Übergabe wegen Claude-Limit)
+### Admin-Oberfläche (AD-UI, 2026-12-15)
+Konzept und Bedienung: `docs/admin-modus.md` (Abschnitt „Oberfläche“). Prüfprotokoll: `docs/qa.md`.
+- **Routen:** `/admin` (`pages/admin/AdminLogin.tsx`, Ziffernblock `components/admin/PinPad.tsx`) und `/admin/panel` (`pages/admin/AdminPanel.tsx`). Login ruft `adminLogin()` aus `api/client.ts` direkt (braucht `retryAfterS`/`attemptsLeft` aus dem Fehler); das Panel nutzt `useAdmin()`.
+- **`useAdmin()`:** Aktionen liefern jetzt `AdminResult` = `{ ok: true } | { ok: false, error: ApiRequestError }` (vorher `boolean`), damit jede Aktion eine eigene Rückmeldung zeigen kann.
+- **Bausteine** `components/admin/`: `AdminButton` (44 px, `plain|primary|warn`), `ConfirmButton` (zweimal tippen, 3 s), `AdminSection` (Karte), `SimFactor` (Schalter echt/simuliert + Regler/Uhrzeit, höchstens eine Anfrage gleichzeitig wie `useRegler`), `CalibrationForm` (Entwurf bis „Speichern“, prüft Bereiche und trocken − nass ≥ 200).
+- **Demo-Chip:** `LiveIsland` zeigt unter der Insel „Demo-Modus aktiv“ (Link aufs Panel), solange `simActive` oder „App offline zeigen“ aktiv ist. Text in `LABELS.demoMode`.
+- **„App offline zeigen“:** `lib/demoOffline.ts` (`sessionStorage` `gt.demo.offline`, Zeitpunkt), `DeviceStateProvider` setzt dann `offline: true` und `lastSeen` auf diesen Zeitpunkt. Nur diese App, der Topf merkt nichts.
+- **Sensor offline (`moistureValid: false`):** Monitoring-Kachel „–“ + „Sensor offline“, Bodenfeuchte-Seite ohne Zahl mit Hinweis, Regulation „Erde jetzt Sensor offline“, Live-Aktivität „offline“. Text: `LABELS.moisture.sensorOffline`.
+- **Test-PIN-Hinweis** „Entwicklung (Mock): Test-PIN 0000“ steht nur im Dev-Server (`import.meta.env.DEV`), nicht im Build (geprüft).
 
-**Auf `main` gemerged und geprüft:** App-Fundament, Monitoring (E1), Regulation (E2), Onboarding/Intro (E3), API v1.2 inkl. Admin-Modus-Firmware (AD-FW), Web-Build, Firmware-Basis. Prüfbefehle siehe „Befehle“ (tsc, lint, `scripts/build-web.sh`, `scripts/check-offline.sh`, `arduino-cli compile …`, Host-Tests in `firmware/test/`).
+## Nächste Schritte (Stand 2026-12-15, nach AD-UI)
 
-**Zum Zeitpunkt der Übergabe liefen noch zwei Agenten (Branches können bereits auf origin liegen):**
-1. `agent/ad-ui` – Admin-Oberfläche (`/admin` PIN-Seite, `/admin/panel`, globaler „Demo-Modus aktiv“-Chip in `LiveIsland`).
-2. `agent/p1-polish` – Nacharbeit: Mitteilungen app-weit statt nur unter `/monitoring`, Offline-Hinweise auf Detailseiten, TabBar aktiv auf `/demo`/`/admin*`, Aufräumen (`MainLayout`, `components/ui/circles`, `shapes.webp`), `docs/qa.md` mit Figma-Vergleich.
-Falls die Branches existieren: `git fetch origin && git log origin/main..origin/agent/ad-ui --oneline`, dann mergen (`git merge origin/agent/ad-ui`), Konflikte lösen (meist nur `TASKS.md`/`HANDOVER.md`: beide Seiten behalten), danach alle Prüfungen laufen lassen und pushen. Existiert ein Branch nicht oder ist unvollständig, die Aufgabe aus `TASKS.md` neu angehen.
+**Auf `main` gemerged und geprüft:** App-Fundament, Monitoring (E1), Regulation (E2), Onboarding/Intro (E3), API v1.2 inkl. Admin-Modus-Firmware (AD-FW), Web-Build, Firmware-Basis, **P1-Polish**, **Admin-Oberfläche (AD-UI)**, **QA-Admin** (`docs/qa.md`), `docs/demo-ablauf.md`, README. Prüfbefehle siehe „Befehle“.
 
 **Danach offen (Reihenfolge):**
-1. **QA-Admin** (`docs/qa.md`): 3 Fehl-PINs → Sperre, Token-Ablauf, Presets, Limits unter Simulation, Mock gegen `docs/api.md` v1.2, `git log -p | grep -i pin` (keine echte PIN im öffentlichen Repo).
-2. **Doku:** `docs/demo-ablauf.md` (Schritt für Schritt für die Vorführung), `README.md` ausbauen (Screenshots optional, Repo ist öffentlich).
+1. **Firmware-Compile** erneut laufen lassen (auf dem letzten Rechner fehlte `arduino-cli`; die Firmware wurde seit dem letzten grünen Compile nicht geändert).
+2. **G QA Figma-Vergleich:** alle Seiten bei 390 px gegen `docs/figma-screens/` (Abweichungen in `docs/qa.md` eintragen, begründete Abweichungen stehen in `docs/design-gap.md`).
 3. **Übergabetest:** frischer `git clone` in leeren Ordner, nur nach HANDOVER.md bauen (`app` + Firmware kompilieren).
-4. **Gerät (nur mit ausdrücklicher Freigabe des Nutzers, XIAO am USB):** erst `cp firmware/topf/config.local.h.example firmware/topf/config.local.h` und eigene `ADMIN_PIN` (optional `AP_PASSWORD`) setzen, dann `scripts/flash.sh` (Warnhinweise lesen; es ist noch NIE gegen das Gerät gelaufen). Danach prüfen: Hotspot `Gruener-Topf`, Captive-Portal auf Android/iOS, App-Auslieferung aus LittleFS, LED-Flackern bei WLAN, Pumpe mit Failsafe, `ML_PER_SECOND` mit Messbecher kalibrieren (Standard 10 ml/s ist ein Startwert), Gießbudget 240 ml/10 min.
+4. **Gerät (nur mit ausdrücklicher Freigabe des Nutzers, XIAO am USB):** erst `cp firmware/topf/config.local.h.example firmware/topf/config.local.h` und eigene `ADMIN_PIN` (nicht `0000`, nicht `4711` = Testwert im Host-Test; optional `AP_PASSWORD`) setzen, dann `scripts/flash.sh` (Warnhinweise lesen; es ist noch NIE gegen das Gerät gelaufen). Danach prüfen: Hotspot `Gruener-Topf`, Captive-Portal auf Android/iOS, App-Auslieferung aus LittleFS, LED-Flackern bei WLAN, Pumpe mit Failsafe, `ML_PER_SECOND` mit Messbecher kalibrieren (Standard 10 ml/s ist ein Startwert, geht jetzt auch im Admin-Panel), Gießbudget 240 ml/10 min, Admin-Punkte aus `docs/qa.md` Abschnitt 5. Ablauf der Vorführung: `docs/demo-ablauf.md`.
 5. Release-Tag setzen.
 
 **Offene Entscheidungen des Nutzers:** Hotspot-Passwort (aktuell offen), Gießbudget für die Vorführung (240 ml je 10 min = 4 Portionen), Healthbar-Zwischenstufe (aktuell 40–69 % „Hinweis“, mattes Koralle), Dark-Theme (bewusst später), Figma-Screens bleiben im öffentlichen Repo (`docs/figma-screens/`).
@@ -188,7 +199,7 @@ Falls die Branches existieren: `git fetch origin && git log origin/main..origin/
 **Nutzer-Entscheidungen, nicht ändern:** Repo bleibt **öffentlich**; Schrift Inter lokal; „Bodenfeuchte“ und „Gerätetemperatur (Demo)“ statt Luftfeuchte/Temperatur; Handy-Uhrzeit darf an den Topf; Hardware-Sicherheit (Pumpenlimit 10 s, Mindestpause, LED-Limit) gilt immer, auch im Admin-Modus.
 
 **Prompt für die nächste Claude-Instanz:**
-> Lies `HANDOVER.md`, `TASKS.md` und `AGENTS.md` im Repo `~/gruener-topf` (github.com/jogamer777/gruener-topf) und arbeite nach „Nächste Schritte“ weiter. Antworte auf Deutsch. Du bist Supervisor und delegierst parallel an Subagenten (eigene Worktrees/Branches). Nichts am Gerät ohne ausdrückliche Freigabe. Browser nur über gstack `/browse`.
+> Lies `HANDOVER.md`, `TASKS.md` und `AGENTS.md` im Repo (github.com/jogamer777/gruener-topf) und arbeite nach „Nächste Schritte“ weiter. Antworte auf Deutsch. Du bist Supervisor und delegierst parallel an Subagenten (eigene Worktrees/Branches). Nichts am Gerät ohne ausdrückliche Freigabe. Browser nur über gstack `/browse` (fehlt es: headless Chrome mit Wegwerf-Profil, siehe Fallstricke). Vor dem ersten Commit die Commit-Identität prüfen (Fallstricke).
 
 ## Datenschutz
 Nichts Persönliches ins Repo (Name, E-Mail, Passwörter, Chatdateien, Tokens). Details in `AGENTS.md`.

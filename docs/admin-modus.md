@@ -1,7 +1,7 @@
 # Admin-Modus (PIN) für das Demo-Gerät
 
 **Ziel:** Bei der Vorführung ohne echte Pflanze, Wasser und Wartezeit Ereignisse auslösen und alle Faktoren einstellen.
-**Status:** Vertrag und Firmware gebaut (Vertrag v1.2 in `docs/api.md`, Firmware 0.3.0, Mock und TypeScript-Client `app/src/api/{client,useAdmin,types}.ts`). **Am Gerät noch nicht getestet.** Die Oberfläche (`/admin`, `/admin/panel`) baut AD-UI gegen diesen Vertrag (siehe `TASKS.md`).
+**Status:** Vertrag und Firmware gebaut (Vertrag v1.2 in `docs/api.md`, Firmware 0.3.0, Mock und TypeScript-Client `app/src/api/{client,useAdmin,types}.ts`). Oberfläche `/admin` (PIN) und `/admin/panel` gebaut (AD-UI), gegen den Mock geprüft (`docs/qa.md`). **Am Gerät noch nicht getestet.**
 
 ## Sicherheitsmodell (ehrlich)
 - Die PIN wird **auf dem ESP** geprüft: `POST /api/admin/login {pin}` → Token (16 Zufallsbytes im RAM, 30 min gültig, höchstens 2 gleichzeitig, Neustart löscht sie). Admin-Endpunkte verlangen den Header `X-Admin-Token`.
@@ -14,13 +14,21 @@
 - Die Simulation liegt nur im RAM und ist nach einem Neustart weg; die Kalibrierung bleibt in `Preferences`.
 
 ## Einstieg in der App
-`/demo` („Einstellungen (Demo)“, Figma-Node `2008:362`) → Zeile „Admin-Modus“ → `/admin` (4-stellige PIN) → `/admin/panel`.
+`/demo` („Einstellungen (Demo)“, Figma-Node `2008:362`) → Zeile „Admin-Modus“ → `/admin` (PIN, 4–8 Ziffern) → `/admin/panel`.
 
 ## Funktionen im Panel
 1. **Faktoren überschreiben:** Bodenfeuchte %, Tankinhalt ml, Gerätetemperatur, Health, Uhrzeit/Lichtplan. Je Faktor „echt“ oder „simuliert“; „Alles zurück auf echt“.
 2. **Ereignisse (Presets):** Tank Warnung · Tank leer · Pflanze durstig · Pflanze kritisch · alles stabil · Gießen fertig · Mitteilung testen · Sensor offline simulieren · App-Offline-Banner (nur App).
 3. **Geräteaktionen mit Limit:** Tank „voll“, Lichtplan setzen, Zeit neu senden, LED-Test (kurz), Gießen.
 4. **Kalibrierung:** Gießschwelle, `ML_PER_SECOND`, Sensor-Rohwerte trocken/nass, LED-Helligkeitslimit; in Preferences gespeichert, „Werkseinstellung“-Knopf.
+
+## Oberfläche (AD-UI)
+- `/admin`: Ziffernblock (4–8 Ziffern, Haken bestätigt, Tastatur geht auch). Falsche PIN zeigt die Restversuche, nach der Sperre zählt die Seite die Wartezeit herunter. Mit gültigem Token geht es direkt ins Panel.
+- `/admin/panel`, Karten von oben: **Status** („Demo-Modus aktiv“ mit den simulierten Faktoren / „Alle Werte echt“, „Alles echt“, „Abmelden“) · **Ereignisse** (8 Presets + Schalter „App offline zeigen“) · **Werte simulieren** (je Faktor Schalter echt/simuliert, darunter Regler bzw. Uhrzeit; „Sensor offline“ als Schalter) · **Topf** (Tank voll, LED-Test, Uhrzeit = Handy-Zeit neu senden, Lichtplan, Zur Bewässerung) · **Kalibrierung** (Formular, „Speichern“ erst nach Änderung, Prüfung trocken − nass ≥ 200, „Werkseinstellung“ mit Nachfrage) · **Vorführung** („Einrichtung neu starten“ mit Nachfrage → `resetOnboarding()` und `/`).
+- Jede Aktion meldet sich unten kurz („Tank Warnung ausgelöst“, Fehler rot, z. B. „Pumpe läuft“). Nach Ablauf des Tokens (401) geht es zurück zur PIN.
+- Chip **„Demo-Modus aktiv“** unter der Live-Aktivität auf allen Seiten mit Insel, solange `sim.active` oder „App offline zeigen“ an ist; Tippen öffnet das Panel.
+- „App offline zeigen“ (`lib/demoOffline.ts`, `sessionStorage`) wirkt nur in dieser App: `DeviceStateProvider` meldet offline, das Polling läuft weiter.
+- Code: `pages/admin/{AdminLogin,AdminPanel}.tsx`, `components/admin/*`, `api/useAdmin.ts` (Aktionen liefern `{ ok, error }`).
 
 ## Endpunkte (Vertrag v1.2, umgesetzt)
 Alle Einzelheiten (Fehlercodes, Wertebereiche, Preset-Tabelle) stehen in `docs/api.md`, Abschnitt „Admin-Modus (v1.2)“:

@@ -372,7 +372,7 @@ Für die App-Mitteilungen („Tank fast leer“, „Pflanze durstig“ …). `no
 
 - Die Firmware startet den WLAN-Access-Point `Gruener-Topf` (IP `192.168.4.1`) und liefert die App aus LittleFS aus (`/` → `index.html`, Assets gzip-komprimiert, `Content-Encoding: gzip`).
 - Die App nutzt `HashRouter` (`/#/...`). Der Server muss deshalb nur `/` und die Assets kennen.
-- **Captive-Portal:** Ein DNS-Server beantwortet jede Anfrage mit `192.168.4.1`. Die üblichen Erkennungs-URLs (`/generate_204`, `/gen_204`, `/hotspot-detect.html`, `/library/test/success.html`, `/connecttest.txt`, `/ncsi.txt`, `/fwlink`, `/canonical.html`) werden per `302` auf `http://192.168.4.1/` umgeleitet, damit das Handy beim Verbinden die App automatisch öffnet.
+- **Captive-Portal:** Ein DNS-Server beantwortet jede Anfrage mit `192.168.4.1`. Die üblichen Erkennungs-URLs (`/generate_204`, `/gen_204`, `/hotspot-detect.html`, `/library/test/success.html`, `/connecttest.txt`, `/ncsi.txt`, `/fwlink`, `/redirect`, `/canonical.html`, `/success.txt`) werden per `302` auf `http://192.168.4.1/` umgeleitet, damit das Handy beim Verbinden die App automatisch öffnet.
 - Unbekannte Pfade, die nicht mit `/api/` beginnen, antworten ebenfalls mit `302` auf `http://192.168.4.1/`. Unbekannte Pfade unter `/api/` antworten mit `404` und JSON-Fehler.
 - Das Netz hat **kein Internet**. Manche Handys melden das und wollen zu Mobilfunk wechseln; das ist ein bekannter Effekt und für die Demo unkritisch (Hinweis „Verbunden lassen“ bestätigen).
 
@@ -383,7 +383,7 @@ Für die App-Mitteilungen („Tank fast leer“, „Pflanze durstig“ …). `no
 Start mit der eigenen Test-Konfiguration (ändert `vite.config.ts` nicht):
 
 ```bash
-./scripts/dev.sh            # = cd app && npx vite --config vite.mock.config.ts
+./scripts/dev.sh            # = cd app && npx vite (Mock-API über mockApi() in vite.config.ts)
 ```
 
 Einbindung in die reguläre `app/vite.config.ts` (gehört Agent D, wird beim Merge ergänzt) – zwei Zeilen:
