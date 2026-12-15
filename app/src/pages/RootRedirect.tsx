@@ -1,9 +1,10 @@
 import { Navigate } from 'react-router'
+import { isOnboarded } from '../lib/onboarding'
 
 /**
- * Einstieg `/`. Fundament: leitet auf `/monitoring`. E3 ersetzt das durch die Regel aus
- * docs/design-gap.md 5.3: erster Start -> `/onboarding`, danach `/intro` (Flag `onboarded` in `localStorage`).
+ * Einstieg `/`: erster Start -> `/onboarding`, danach `/intro` (Flag `onboarded` in `localStorage`,
+ * siehe lib/onboarding.ts; zurücksetzen mit `resetOnboarding()`).
  */
 export default function RootRedirect() {
-  return <Navigate to="/monitoring" replace />
+  return <Navigate to={isOnboarded() ? '/intro' : '/onboarding'} replace />
 }

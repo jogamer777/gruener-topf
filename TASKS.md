@@ -34,12 +34,13 @@ Legende: `[ ]` offen · `[~]` in Arbeit (Agent nennen) · `[x]` fertig
   - [x] E2 Detailseiten `/regulation/rimlight|moisture|temperature` Manuell/Automatik (`259:325`–`259:807`)
   - [x] E2 `/regulation/watering` Ruhe/Läuft/Fertig (`2016:541`, `2016:610`, `2016:679`)
   - [x] E2 `/demo` Einstellungen (Demo) (`2008:362`)
-- [ ] **E3 Frontend Onboarding:** Verbindungs- und Wasserschritt echt anbinden, fehlende Screens aus Figma
+
+- [x] **E3 Frontend Onboarding:** Verbindungs- und Wasserschritt echt anbinden, fehlende Screens aus Figma (Branch `agent/e3-onboarding`)
   - [x] E3 Fundament zuerst: durch Fundament E0 erledigt (siehe oben)
-  - [ ] E3 Onboarding `/onboarding/*`: Start, Verbinden (WLAN statt Bluetooth), Pflanze, Bestätigung, Wasser, Fertig (`259:4`–`259:69`, `261:330`–`261:415`)
-  - [ ] E3 Konfiguration Automatik/Manuell (`2018:631`, `2018:655`)
-  - [ ] E3 Topf nicht gefunden (`2018:685`)
-  - [ ] E3 Intro/Splash `/intro` (`261:429`, `261:436`)
+  - [x] E3 Onboarding `/onboarding/*`: Start, Verbinden (WLAN statt Bluetooth), Pflanze, Bestätigung, Wasser, Fertig (`259:4`–`259:69`, `261:330`–`261:415`)
+  - [x] E3 Konfiguration Automatik/Manuell (`2018:631`, `2018:655`)
+  - [x] E3 Topf nicht gefunden (`2018:685`)
+  - [x] E3 Intro/Splash `/intro` (`261:429`, `261:436`)
 - [x] **F Firmware-Steuerung:** `/api/settings`, `/api/water` (Zeitlimit), LED-Modi, `Preferences` – Branch `agent/f-control`, **Vertrag v1.1** (`docs/api.md`): Uhrzeit vom Handy (`POST /api/time`), Lichtplan (`POST /api/light`), Kurzzeitverlauf (`GET /api/history`), Portion 60 ml / Tank 400 ml, Gießgrenzen (Pause 5 s, Budget 240 ml/10 min, `429`), Host-Test `firmware/test/`. **Am Gerät noch nicht getestet** (siehe `docs/hardware.md`, „Status der Prüfungen“).
   - Frontend (E1–E3): `useTopf()` sendet die Uhrzeit selbst (`sendTime`), bietet `setLight(...)` und `water()` ohne Argument (= eine Portion); Verlauf/Mitteilungen/7-Tage-Kurve sammelt die App in `localStorage`.
 
