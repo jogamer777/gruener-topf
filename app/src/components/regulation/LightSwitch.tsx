@@ -16,7 +16,7 @@ interface LightSwitchProps {
  */
 export default function LightSwitch({ on, onChange, disabled }: LightSwitchProps) {
   return (
-    <div className="flex items-start justify-between gap-4 px-[37px]">
+    <div className="flex items-start justify-between gap-4 pr-[25px] pl-[37px]">
       <p className="m-0 w-[170px] text-[26px] leading-[29px] font-bold text-ink">
         {LABELS.rimlight.lightOn}
         <br />

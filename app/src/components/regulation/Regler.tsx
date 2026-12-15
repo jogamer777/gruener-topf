@@ -27,12 +27,12 @@ export default function Regler({ kind, value, onChange, disabled, captionExtra, 
   return (
     <div className={cn('flex flex-col items-center', className)}>
       <p className="m-0 text-metric-xl font-bold text-ink tabular-nums">{formatSettingValue(kind, shown)}</p>
-      <p className="m-0 mt-[39px] flex items-center gap-2 text-[26px] leading-none font-bold text-primary">
+      <p className="m-0 mt-[47px] flex items-center gap-2 text-[26px] leading-none font-bold text-primary">
         {SETTING_CAPTIONS[key]}
         {captionExtra}
       </p>
-      <div className={cn('mt-[34px] w-[312px] max-w-[calc(100%-56px)]', disabled && 'opacity-60')}>
-        <div className="mb-[5px]">
+      <div className={cn('mt-[19px] w-[312px] max-w-[calc(100%-56px)]')}>
+        <div className="mb-[0px]">
           <ReglerIcons kind={kind} size="lg" />
         </div>
         <ReglerTrack

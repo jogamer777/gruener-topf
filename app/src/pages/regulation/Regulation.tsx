@@ -76,7 +76,7 @@ interface SettingCardProps {
   onChange: (value: number) => void | Promise<void>
 }
 
-/** Regler-Karte mit Mini-Regler; die ganze Karte öffnet die Detailseite. */
+/** Regler-Karte mit Mini-Regler; die ganze Karte öffnet die Detailseite. In Automatik ist der Regler wie auf der Detailseite nicht bedienbar. */
 function SettingCard({ settingKey, locked, onChange }: SettingCardProps) {
   const { state } = useDeviceState()
   const setting = state?.settings[settingKey] ?? { value: 0, auto: true }
@@ -94,7 +94,7 @@ function SettingCard({ settingKey, locked, onChange }: SettingCardProps) {
   }
 
   return (
-    <Card padding="none" className="relative px-[15px] pt-[16px] pb-[14px]">
+    <Card padding="none" className="relative px-[15px] pt-[16px] pb-[10px]">
       <Link
         to={`/regulation/${settingKey}`}
         aria-label={`${SETTING_TITLES[settingKey]} öffnen`}
@@ -103,7 +103,7 @@ function SettingCard({ settingKey, locked, onChange }: SettingCardProps) {
       <MiniRegler
         kind={kindOfKey(settingKey)}
         value={setting.value}
-        disabled={locked}
+        disabled={locked || setting.auto}
         onChange={onChange}
         title={
           <>

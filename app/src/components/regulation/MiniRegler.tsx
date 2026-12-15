@@ -22,7 +22,7 @@ interface MiniReglerProps {
  * Mini-Regler-Inhalt für die Übersichtskarten (Spec 2.4, Component Sets 2010:528 ff.): Kopfzeile mit
  * Titel und Wert, Spur 254 × 43, Untertitel. Gleiche Bedienung wie der große Regler.
  * Antippbare Fläche der Karte (Link zur Detailseite) legt die Seite hinter diesen Inhalt;
- * nur Symbole und Spur fangen Berührungen selbst ab.
+ * nur Symbole und Spur fangen Berührungen selbst ab (nicht bedienbar = Berührung geht an die Karte).
  */
 export default function MiniRegler({ kind, value, onChange, disabled, title, subtitle, className }: MiniReglerProps) {
   const { value: shown, fraction, trackProps } = useRegler({ kind, value, onChange, disabled })
@@ -34,7 +34,7 @@ export default function MiniRegler({ kind, value, onChange, disabled, title, sub
           {formatSettingValue(kind, shown, true)}
         </p>
       </div>
-      <div className={cn('pointer-events-auto mt-[6px] w-[254px] max-w-full', disabled && 'opacity-60')}>
+      <div className={cn('mt-[14px] w-[254px] max-w-full', disabled ? 'pointer-events-none' : 'pointer-events-auto')}>
         <div className="mb-[2px]">
           <ReglerIcons kind={kind} size="sm" />
         </div>
@@ -47,7 +47,7 @@ export default function MiniRegler({ kind, value, onChange, disabled, title, sub
           trackProps={trackProps}
         />
       </div>
-      <p className="m-0 mt-[9px] text-[15px] font-bold text-primary">{subtitle}</p>
+      <p className="m-0 mt-[8px] text-[15px] font-bold text-primary">{subtitle}</p>
     </div>
   )
 }
