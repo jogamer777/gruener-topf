@@ -15,7 +15,7 @@ Das Design stammt aus Figma („App Grüner Topf (EDU Version)“, Node `259-2`)
 ## Architektur
 ```
 app/            React 19 + TS + Vite 8 + Tailwind 4 + react-router 7 (HashRouter, umgesetzt)
-firmware/topf/  ESP-Sketch (AP + DNS + WebServer + LittleFS + Hardware-Logik)   [noch leer]
+firmware/topf/  ESP-Sketch: topf.ino, hardware.*, net.*, api.*, config.h, partitions.csv (Basis fertig, nicht auf dem Gerät getestet)
 firmware/legacy/Topf_Lite.ino   bisherige Firmware ohne WLAN (Referenz für Pin-, Pumpen-, Tank-Logik)
 firmware/data/  Build-Ausgabe der App (gzip), gitignored
 docs/           api.md, design-spec.md, hardware.md, demo-ablauf.md, qa.md
@@ -47,8 +47,12 @@ cd app && node -e "require('sharp')('../docs/assets-original/monstera.png').resi
 Firmware:
 ```bash
 # Firmware (arduino-cli, ESP32-Core 3.3.x, FQBN esp32:esp32:XIAO_ESP32S3)
-arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3 firmware/topf
-# Upload (Port am Gerät prüfen, war /dev/cu.usbmodem101): erst nach Bestätigung des Nutzers!
+# (verifiziert) Kompilieren; partitions.csv im Sketch gibt 4,87 MB LittleFS, Details in docs/hardware.md
+arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3:CDCOnBoot=cdc,PartitionScheme=default_8MB --warnings default firmware/topf
+# (verifiziert) LittleFS-Image bauen, schreibt nichts aufs Gerät (liest firmware/data/ -> firmware/build/littlefs.bin)
+scripts/flash.sh build-fs
+# Flashen NICHT ohne ausdrückliche Bestätigung und Gerät am USB (Port prüfen, war /dev/cu.usbmodem101):
+#   scripts/flash.sh fs|fw|all <port>    # fragt zusätzlich "JA" ab; bisher nie ausgeführt
 ```
 
 ## Fallstricke (aus dem bisherigen Projektverlauf)
@@ -59,6 +63,8 @@ arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3 firmware/topf
 - LED-Stromlimit: FastLED `setMaxPowerInVoltsAndMilliamps(5, 500)` beibehalten; Pumpe und volle LED-Helligkeit nicht gleichzeitig.
 - Hotspot hat kein Internet: Google Fonts & Co. funktionieren nicht, alles lokal bündeln.
 - (erledigt) BrowserRouter bricht beim Reload auf dem ESP (404) → HashRouter nutzen.
+- `Serial` geht nur über USB, wenn beim Compile `CDCOnBoot=cdc` gesetzt ist (siehe Befehl oben).
+- `POST`-Bodies der API brauchen `Content-Type: application/json`, sonst sieht der WebServer den Body nicht.
 - Der Lite hat **keinen** Temperatur- und keinen Luftfeuchte-Sensor.
 
 - Schrift: Manrope kommt als Variable Font aus `@fontsource-variable/manrope` (eigene `@font-face` in `app/src/index.css`, Familienname `Manrope`, 400–800, latin + latin-ext). Kein Google-Fonts-Import mehr.
