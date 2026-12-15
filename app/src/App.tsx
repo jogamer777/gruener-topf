@@ -1,6 +1,6 @@
 // import heroImg from './assets/hero.png'
 
-import { BrowserRouter, Routes, Route } from "react-router"
+import { HashRouter, Routes, Route } from "react-router"
 import Navbar from "./components/layout/Navbar"
 
 import Home from "./pages/home/Home"
@@ -10,7 +10,7 @@ import RegulationDetail from "./pages/regulation/detail/RegulationDetail"
 
 function App() {
   return (
-    <BrowserRouter>    
+    <HashRouter>    
       <main>
         <div className="min-h-screen">
 
@@ -25,7 +25,7 @@ function App() {
           <Navbar/>
         </div>
     </main>
-  </BrowserRouter>
+  </HashRouter>
   )
 }
 
