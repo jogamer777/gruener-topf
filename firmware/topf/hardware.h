@@ -2,6 +2,7 @@
 // Alles ist nicht-blockierend: hwUpdate() wird in jedem loop() aufgerufen.
 #pragma once
 #include <Arduino.h>
+#include "sim.h"
 
 struct Setting {
   int value;      // Wert (Bereich je Einstellung, siehe hwApplySettings)
@@ -32,19 +33,31 @@ struct WateringEntry {
 void hwBegin();
 void hwUpdate();
 
-// Sensor / Tank
+// Sensor / Tank: WIRKSAME Werte (bei aktiver Admin-Simulation die simulierten, sonst die echten).
+// Anzeige (LEDs, GET /api/state) folgt diesen Werten; Pumpe und Automatik richten sich nach den echten (siehe unten).
 int   hwMoisturePct();
-int   hwMoistureRaw();
+int   hwMoistureRaw();      // 0, wenn der Sensor als offline simuliert wird
+bool  hwMoistureValid();    // false nur bei simuliertem Sensor-Ausfall
 float hwTankMl();
 int   hwTankPct();
 float hwChipTempC();
-int   hwHealth();           // 0–100, aus Bodenfeuchte (relativ zum Sollwert) und Tank
+int   hwHealth();           // 0–100, aus Bodenfeuchte (relativ zum Sollwert) und Tank (oder simuliert)
+
+// Echte Werte (ohne Simulation) für GET /api/admin/state
+int   hwRealMoisturePct();
+int   hwRealMoistureRaw();
+float hwRealTankMl();
+int   hwRealTankPct();
+float hwRealTempC();
+int   hwRealHealth();
+int   hwRealLocalMinutes();  // -1, wenn die Uhrzeit nie gesetzt wurde
 
 // Pumpe (immer mit hartem Zeitlimit MAX_PUMPZEIT_MS und unabhängigem Failsafe-Timer).
 // `ms` = gewünschte Laufzeit (wird auf MAX_PUMPZEIT_MS und den Resttank begrenzt). Läuft die Pumpe schon, passiert nichts
 // (PUMP_RUNNING, keine Verlängerung). Mindestpause und Gießbudget gelten für App und Taster (PUMP_LOCKED), nicht für SRC_AUTO.
 PumpResult hwPumpStart(unsigned long ms, WaterSource source, unsigned long *effectiveMs);
-unsigned long hwPortionMs();          // Laufzeit einer Portion (PORTION_ML / ML_PER_SECOND)
+unsigned long hwPortionMs();          // Laufzeit einer Portion (PORTION_ML / Förderleistung), höchstens MAX_PUMPZEIT_MS
+float hwMlPerSecond();                // Förderleistung (Kalibrierung, Standard ML_PER_SECOND)
 void hwPumpStop();
 bool hwPumpOn();
 int hwPumpRemainingS();               // aufgerundet, 0 wenn aus
@@ -70,6 +83,23 @@ WateringEntry hwWatering(int i);      // i = 0 ist der älteste
 
 // Tank
 void hwTankRefill();
+
+// ---------- Admin-Modus (v1.2, docs/api.md) ----------
+// Simulation: nur RAM, überlebt keinen Neustart. Presets lösen nie die Pumpe aus.
+// Sicherheit: Pumpenlimits (10 s, Pause, Budget, LED-Strom) gelten unverändert. Solange hwSim().active() gilt,
+// gießt die Automatik NICHT (logic::autoWaterAllowed); der simulierte Tank kann das Gießen nur zusätzlich sperren.
+const sim::Sim &hwSim();
+void hwSimPatch(const sim::SimPatch &p);
+void hwSimClear();
+void hwAdminEvent(sim::Preset p);                    // setzt Sim-Felder, löst notice aus, Anzeige am Gerät
+bool hwNotice(uint32_t *seq, sim::Preset *kind);     // true, solange das jüngste Ereignis frisch ist (20 s)
+void hwAdminTankFill();                              // echter Tank voll, simulierter (falls aktiv) auch
+bool hwAutoWaterBlocked();                           // true, solange simuliert wird
+
+sim::Calibration hwGetCalibration();
+bool hwApplyCalibration(const sim::CalPatch &p);     // klemmt, alles oder nichts, speichert in Preferences
+void hwResetConfig();                                // Werkseinstellung: Kalibrierung, Einstellungen, Lichtplan
+bool hwLedTest(int *remainingS);                     // startet den Farbdurchlauf (5 s); false, solange die Pumpe läuft
 
 // Einstellungen (Werte werden geklemmt und in Preferences gespeichert)
 Settings hwGetSettings();
