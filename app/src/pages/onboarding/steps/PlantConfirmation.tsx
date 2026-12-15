@@ -15,18 +15,18 @@ export default function PlantConfirmation() {
           <button
             type="button"
             onClick={() => navigate("/onboarding/complete")}
-            className="cursor-pointer hover:bg-secondary font-['Manrope'] font-semibold tracking-wide bg-tertiary px-4 py-2 rounded-2xl"
+            className="cursor-pointer hover:bg-secondary font-sans font-semibold tracking-wide bg-tertiary px-4 py-2 rounded-2xl"
           >
             Einrichtung überspringen
           </button>
-          <div className="font-['Manrope'] font-semibold text-5xl text-primary">
+          <div className="font-sans font-semibold text-5xl text-primary">
             2 von 3
           </div>
         </div>
       </div>
 
       <div className="gap-14 flex flex-col flex-1 items-center justify-center">
-        <div className="text-7xl font-['Manrope'] font-bold">
+        <div className="text-7xl font-sans font-bold">
           Deine Pflanze
         </div>
         <div className="border border-secondary size-120 max-w-full aspect-square shrink-0 bg-tertiary rounded-full overflow-hidden">
@@ -40,7 +40,7 @@ export default function PlantConfirmation() {
           <button
             type="button"
             onClick={() => navigate("/onboarding/water")}
-            className="cursor-pointer pl-4 pr-8 tracking-tight font-['Manrope'] font-semibold text-5xl"
+            className="cursor-pointer pl-4 pr-8 tracking-tight font-sans font-semibold text-5xl"
           >
             Weiter
           </button>

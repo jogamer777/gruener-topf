@@ -24,19 +24,19 @@ export default function OnboardingStart() { // deinen Komponentennamen behalten
             <button
               type="button"
               onClick={() => navigate("/onboarding/complete")}
-              className="font-['Manrope'] hover:bg-secondary font-semibold tracking-wide bg-tertiary px-4 py-2 rounded-2xl cursor-pointer"
+              className="font-sans hover:bg-secondary font-semibold tracking-wide bg-tertiary px-4 py-2 rounded-2xl cursor-pointer"
             >
               Einrichtung überspringen
             </button>
-            <div className="font-['Manrope'] font-semibold text-5xl text-tertiary">
+            <div className="font-sans font-semibold text-5xl text-tertiary">
               1 von 3
             </div>
           </div>
 
           <div className="w-fit">
             
-            <div className="text-7xl font-['Manrope'] font-bold">Verbinde</div>
-            <div className="text-7xl font-['Manrope'] font-bold">deinen Topf</div>
+            <div className="text-7xl font-sans font-bold">Verbinde</div>
+            <div className="text-7xl font-sans font-bold">deinen Topf</div>
           </div>
         </div>
 
@@ -50,7 +50,7 @@ export default function OnboardingStart() { // deinen Komponentennamen behalten
               className="flex items-center mx-8 px-8 py-4 gap-4 rounded-2xl bg-quaternary hover:bg-secondary cursor-pointer"
             >
               <span className={`size-8 rounded-full ${checked[i] ? "bg-primary" : "bg-tertiary"}`} />
-              <span className="text-xl font-['Manrope'] font-semibold tracking-wide">{label}</span>
+              <span className="text-xl font-sans font-semibold tracking-wide">{label}</span>
             </button>
           ))}
         </div>
@@ -69,7 +69,7 @@ export default function OnboardingStart() { // deinen Komponentennamen behalten
             type="button"
             disabled={!allDone}
             onClick={() => navigate("/onboarding/plant")}
-            className="pl-4 pr-8 tracking-tight font-['Manrope'] font-semibold text-5xl cursor-pointer disabled:text-primary disabled:cursor-not-allowed"
+            className="pl-4 pr-8 tracking-tight font-sans font-semibold text-5xl cursor-pointer disabled:text-primary disabled:cursor-not-allowed"
           >
             Weiter
           </button>

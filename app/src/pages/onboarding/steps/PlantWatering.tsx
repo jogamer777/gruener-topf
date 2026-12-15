@@ -20,20 +20,20 @@ export default function PlantWatering() {
             <button
               type="button"
               onClick={() => navigate("/onboarding/complete")}
-              className="font-['Manrope'] hover:bg-secondary font-semibold tracking-wide bg-quaternary px-4 py-2 rounded-2xl cursor-pointer"
+              className="font-sans hover:bg-secondary font-semibold tracking-wide bg-quaternary px-4 py-2 rounded-2xl cursor-pointer"
             >
               Einrichtung überspringen
             </button>
-            <div className="text-secondary font-['Manrope'] font-semibold text-5xl">
+            <div className="text-secondary font-sans font-semibold text-5xl">
               3 von 3
             </div>
           </div>
 
           <div className="flex flex-col w-fit gap-4">
-            <div className="text-7xl font-['Manrope'] font-bold">
+            <div className="text-7xl font-sans font-bold">
               Zeit für Wasser!
             </div>
-            <div className="tracking-tight text-primary text-2xl font-['Manrope'] font-bold">
+            <div className="tracking-tight text-primary text-2xl font-sans font-bold">
               So funktioniert es
             </div>
           </div>
@@ -64,7 +64,7 @@ export default function PlantWatering() {
             type="button"
             disabled={done < steps.length}
             onClick={() => navigate("/onboarding/complete")}
-            className="pl-4 pr-8 tracking-tight font-['Manrope'] font-semibold text-5xl cursor-pointer disabled:text-primary disabled:cursor-not-allowed"
+            className="pl-4 pr-8 tracking-tight font-sans font-semibold text-5xl cursor-pointer disabled:text-primary disabled:cursor-not-allowed"
           >
             Einrichtung beenden
           </button>

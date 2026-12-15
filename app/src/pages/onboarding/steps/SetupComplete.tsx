@@ -15,7 +15,7 @@ export default function SetupComplete() {
       </div>
 
       <div className="flex flex-col gap-8 px-12 py-12">
-        <h1 className="font-['Manrope'] text-6xl font-semibold leading-none tracking-tight text-text-primary">
+        <h1 className="font-sans text-6xl font-semibold leading-none tracking-tight text-text-primary">
           Dein Topf
           <br />
           ist bereit

@@ -12,7 +12,7 @@ export default function Welcome() {
       onClick={() => navigate("/onboarding/instructions")}
     >
       <div className="flex flex-col px-8 py-12">
-        <h1 className="text-7xl font-['Manrope'] font-bold leading-none tracking-tight text-text-primary">
+        <h1 className="text-7xl font-sans font-bold leading-none tracking-tight text-text-primary">
           GRÜNER
           <br />
           TOPF

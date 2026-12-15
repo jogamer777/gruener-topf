@@ -15,7 +15,7 @@ export default function Regulation() {
     setState((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
 
   return (
-    <div className="min-h-screen bg-quaternary font-['Manrope']">
+    <div className="min-h-screen bg-quaternary font-sans">
       <div className="px-12 py-12 text-7xl font-bold">Regulation</div>
 
       <div className="px-8 gap-4 flex flex-col">
