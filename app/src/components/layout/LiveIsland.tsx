@@ -6,6 +6,7 @@ import { formatDays, formatLiters, formatPercent, formatTemp } from '../../lib/f
 import { healthStatus, liveState, tankDaysLeft, TANK_EMPTY_ML, type LiveState } from '../../lib/health'
 import { LABELS } from '../../lib/labels'
 import { cn } from '../../lib/cn'
+import { useDemoChipHidden } from '../../lib/demoChip'
 import { useDemoOffline } from '../../lib/demoOffline'
 
 /** Nach so vielen Millisekunden klappt die große Insel von selbst zurück (Spec 2.7). */
@@ -51,7 +52,9 @@ const HEALTH_LABELS = {
 export default function LiveIsland({ state: forced }: LiveIslandProps) {
   const { state: device, simActive } = useDeviceState()
   const demoOffline = useDemoOffline() !== null
-  const demoMode = simActive || demoOffline
+  // Admin-Schalter „Demo-Hinweis ausblenden“ unterdrückt den Chip auf allen Seiten (nur dieses Handy)
+  const chipHidden = useDemoChipHidden()
+  const demoMode = (simActive || demoOffline) && !chipHidden
   const [open, setOpen] = useState(false)
 
   useEffect(() => {

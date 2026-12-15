@@ -52,6 +52,7 @@ Werkzeug: `puppeteer-core` mit eigenem Wegwerf-Profil (gstack `/browse` war auf 
 | „App offline zeigen“ → Kacheln gedimmt, Mitteilung „Topf offline“ | Bild | ✅ |
 | Kalibrierung trocken 2800 / nass 2700 → Fehlermeldung, nichts gesendet | Bild | ✅ |
 | „Alles echt“ → Chip weg, „Alle Werte echt“ | Bild | ✅ |
+| „Demo-Hinweis ausblenden“ → Chip auf `/monitoring` weg (auch nach Neuladen), Statuskarte nennt Simulation weiter; Schalter aus → Chip wieder da | Bild + Text | ✅ |
 | „Abmelden“ → `/demo`, Token gelöscht | Text | ✅ |
 | `/admin/panel` ohne Token → `/admin` (ohne Meldung); Token wird ungültig (401) → zurück zur PIN mit „Anmeldung abgelaufen“ | Text | ✅ |
 | „Einrichtung neu starten“ | – | nicht im Durchlauf (setzt Onboarding-Flag zurück, schaltet „App offline zeigen“ aus) |

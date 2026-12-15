@@ -124,6 +124,7 @@ Gut zu wissen:
 - Ein zweites Handy im Topf-WLAN (z. B. beim Publikum) zeigt dieselben Banner. Das wirkt gut, belegt aber einen der höchstens 4 Plätze im Hotspot.
 - Tank-Banner erscheinen nur, wenn auf der Seite „Füllstand Wassertank“ die Mitteilungen eingeschaltet sind (Standard: an).
 - Solange etwas simuliert wird, steht überall unter der Live-Aktivität der Chip **„Demo-Modus aktiv“**. Tippen darauf öffnet das Panel. Auch nach „Alles stabil“ bleibt der Chip an, das ist richtig: Die Werte sind weiter simuliert.
+- Soll das Publikum den Chip nicht sehen: in der Statuskarte des Panels **„Demo-Hinweis ausblenden“** einschalten. Das gilt nur für dieses Handy und bleibt gespeichert. Zurück ins Panel dann über Regulation → Zahnrad → „Admin-Modus“. Nach der Vorführung wieder ausschalten.
 - Im Demo-Modus **gießt die Automatik nicht** (Sicherheitsregel). Manuelles Gießen bleibt mit allen Grenzen möglich.
 - Unter „Werte simulieren“ lässt sich jeder Faktor einzeln einstellen (Schalter an, dann Regler): Bodenfeuchte, Wassertank, Healthbar, Gerätetemperatur, Uhrzeit des Topfs, Sensor offline.
 - Karte „Topf“: „LED-Test“ (5 s Farbdurchlauf) ist ein guter Effekt am Gerät. Er startet nicht, solange die Pumpe läuft.
@@ -132,7 +133,7 @@ Gut zu wissen:
 
 Reihenfolge einhalten:
 
-1. **„Alles echt“** im Panel tippen. Das schaltet auch „App offline zeigen“ aus. Statuskarte zeigt „Alle Werte echt“.
+1. **„Alles echt“** im Panel tippen. Das schaltet auch „App offline zeigen“ aus. „Demo-Hinweis ausblenden“ von Hand wieder ausschalten. Statuskarte zeigt „Alle Werte echt“.
    Dabei kann noch ein Banner wie „Wassertank aufgefüllt“ oder „Pflanze wieder stabil“ erscheinen: Die App wertet den Sprung vom simulierten zum echten Wert wie einen echten Zustandswechsel aus. Das ist harmlos.
 2. **„Abmelden“** tippen.
    Achtung: „Abmelden“ allein setzt die Simulation **nicht** zurück. Dann bleibt der Chip „Demo-Modus aktiv“ auf allen Handys an und die Automatik gießt nicht.

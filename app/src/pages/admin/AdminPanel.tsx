@@ -13,6 +13,7 @@ import SimFactor from '../../components/admin/SimFactor'
 import AppShell from '../../components/layout/AppShell'
 import SettingRow from '../../components/regulation/SettingRow'
 import { useDeviceState } from '../../hooks/useDeviceState'
+import { setDemoChipHidden, useDemoChipHidden } from '../../lib/demoChip'
 import { setDemoOffline, useDemoOffline } from '../../lib/demoOffline'
 import { LABELS } from '../../lib/labels'
 import { resetOnboarding } from '../../lib/onboarding'
@@ -65,6 +66,7 @@ export default function AdminPanel() {
   const adm = useAdmin()
   const { state, refresh } = useDeviceState()
   const demoOffline = useDemoOffline() !== null
+  const chipHidden = useDemoChipHidden()
   const navigate = useNavigate()
   const [toast, setToast] = useState<{ text: string; error: boolean; id: number } | null>(null)
   // War die Seite beim Öffnen angemeldet? Nur dann heißt ein fehlendes Token „abgelaufen“ (401, Logout anderswo).
@@ -147,6 +149,18 @@ export default function AdminPanel() {
             >
               Abmelden
             </AdminButton>
+          </div>
+          <div className="mt-[14px]">
+            <SettingRow
+              size="md"
+              title="Demo-Hinweis ausblenden"
+              subtitle={`Chip „${LABELS.demoMode}“ auf allen Seiten verbergen. Simulierte Werte wirken dann echt. Nur dieses Handy`}
+              checked={chipHidden}
+              onChange={(on) => {
+                setDemoChipHidden(on)
+                show(on ? 'Demo-Hinweis ausgeblendet' : 'Demo-Hinweis wird wieder gezeigt')
+              }}
+            />
           </div>
         </AdminSection>
 
