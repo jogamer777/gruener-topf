@@ -1,29 +1,113 @@
 @import "tailwindcss";
 @import "./colors.css";
 
-/* Manrope lokal gebündelt (Variable Font, 400–800, Subset latin + latin-ext). Kein Internet nötig. */
+/* Inter lokal gebündelt (Variable Font, 100–900, Subsets latin + latin-ext). Kein Internet nötig. */
 @font-face {
-  font-family: 'Manrope';
+  font-family: 'Inter';
   font-style: normal;
   font-display: swap;
-  font-weight: 400 800;
-  src: url('@fontsource-variable/manrope/files/manrope-latin-ext-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  src: url('@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2') format('woff2');
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 @font-face {
-  font-family: 'Manrope';
+  font-family: 'Inter';
   font-style: normal;
   font-display: swap;
-  font-weight: 400 800;
-  src: url('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 
+/*
+ * Design-Tokens außer Farben (Farben: colors.css). Quelle: docs/design-spec.md 1.2–1.5.
+ * Maße gelten bei 402 px Breite; Layouts mit Prozent/Flex bauen, bei 390 px skaliert alles sauber.
+ */
 @theme {
+  --font-sans: 'Inter', system-ui, sans-serif;
+
+  /* Radien (Spec 1.3) */
+  --radius-card: 21px;      /* Karten */
+  --radius-tile: 24px;      /* Tageskarten, Banner, große Buttons */
+  --radius-row: 18px;       /* Listeneinträge, Onboarding-Balken */
+  --radius-tip: 16px;       /* Tipp-Zeilen, Überspringen */
+  --radius-btn: 20px;       /* kleine Buttons */
+  --radius-chip: 12px;
+  --radius-island: 19.75px; /* Live-Aktivität kompakt */
+  --radius-island-open: 40px;
+
+  /* Schatten (Spec 1.5): nur das Mitteilungs-Banner, alles andere flach */
+  --shadow-banner: 0 8px 24px 0 rgb(0 0 0 / 0.18);
+
+  /* Typo-Skala (Spec 1.2), Gewicht/Farbe über Utilities. Zeilenhöhe eng für Titel. */
+  --text-splash: 68px;
+  --text-splash--line-height: 0.95;
+  --text-title: 48px;
+  --text-title--line-height: 60px;
+  --text-title-detail: 55px;
+  --text-title-detail--line-height: 50px;
+  --text-title-inter: 44px;
+  --text-title-inter--line-height: 1.1;
+  --text-title-inter-lg: 46px;
+  --text-title-inter-lg--line-height: 1.1;
+  --text-counter: 41px;
+  --text-counter--line-height: 1;
+  --text-action: 44px;
+  --text-action--line-height: 1;
+  --text-card-title: 28px;
+  --text-card-title--line-height: 1.1;
+  --text-card-title-sm: 20px;
+  --text-card-title-sm--line-height: 1.2;
+  --text-metric-xl: 88px;
+  --text-metric-xl--line-height: 57px;
+  --text-metric-detail: 77px;
+  --text-metric-detail--line-height: 1;
+  --text-metric: 36px;
+  --text-metric--line-height: 1;
+  --text-metric-sm: 26px;
+  --text-metric-sm--line-height: 1.1;
+
+  /* Übergänge (Spec 3.1) */
+  --ease-ui: cubic-bezier(0.42, 0, 0.58, 1);
   --animate-hourglass: hourglass 1.6s cubic-bezier(0.7, 0, 0.3, 1) infinite;
 
   @keyframes hourglass {
     0%, 25% { transform: rotate(0deg); }
     75%, 100% { transform: rotate(180deg); }
+  }
+}
+
+:root {
+  --duration-fast: 220ms;   /* Tab-Wechsel, Zurück, Dissolve */
+  --duration-base: 300ms;   /* Modus-Umschalter, Regler */
+  --duration-slow: 450ms;   /* Onboarding „Weiter“ */
+  --duration-xslow: 500ms;  /* Kachel → Detailseite */
+}
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  /* Seiten setzen ihren Hintergrund selbst (AppShell); dies ist nur der Rückfall */
+  background: var(--bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0.01ms;
+    --duration-base: 0.01ms;
+    --duration-slow: 0.01ms;
+    --duration-xslow: 0.01ms;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

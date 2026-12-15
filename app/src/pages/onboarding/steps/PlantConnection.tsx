@@ -3,7 +3,6 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { Search, Check, SearchX, Leaf, TreeDeciduous, Sprout } from "lucide-react";
 
-import NavbarSpacer from "../../../components/ui/NavbarSpacer";
 
 const plants = [
   { name: "Monstera", Icon: Leaf },
@@ -37,20 +36,20 @@ export default function PlantConnection() {
             <button
               type="button"
               onClick={() => navigate("/onboarding/complete")}
-              className="cursor-pointer hover:bg-secondary font-['Manrope'] font-semibold tracking-wide bg-tertiary px-4 py-2 rounded-2xl"
+              className="cursor-pointer hover:bg-secondary font-sans font-semibold tracking-wide bg-tertiary px-4 py-2 rounded-2xl"
             >
               Einrichtung überspringen
             </button>
-            <div className="font-['Manrope'] font-semibold text-5xl text-primary">
+            <div className="font-sans font-semibold text-5xl text-primary">
               2 von 3
             </div>
           </div>
 
           <div>
-            <div className="text-7xl font-['Manrope'] font-bold">
+            <div className="text-7xl font-sans font-bold">
               Finde die
             </div>
-            <div className="text-7xl font-['Manrope'] font-bold">
+            <div className="text-7xl font-sans font-bold">
               Pflanze
             </div>
           </div>
@@ -65,7 +64,7 @@ export default function PlantConnection() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Pflanze suchen..."
               aria-label="Pflanze suchen"
-              className="w-full min-w-0 bg-transparent outline-none font-['Manrope'] font-semibold"
+              className="w-full min-w-0 bg-transparent outline-none font-sans font-semibold"
             />
           </label>
 
@@ -74,7 +73,7 @@ export default function PlantConnection() {
               key={name}
               type="button"
               onClick={() => setQuery(name)}
-              className={`flex text-xl items-center gap-4 tracking-wide px-8 py-4 rounded-2xl cursor-pointer font-['Manrope'] font-semibold ${
+              className={`flex text-xl items-center gap-4 tracking-wide px-8 py-4 rounded-2xl cursor-pointer font-sans font-semibold ${
                 selected?.name === name ? "bg-secondary text-tertiary" : "bg-quaternary"
               }`}
             >
@@ -84,7 +83,7 @@ export default function PlantConnection() {
           ))}
 
           {results.length === 0 && (
-            <p className="text-center font-['Manrope']">Keine Pflanze gefunden</p>
+            <p className="text-center font-sans">Keine Pflanze gefunden</p>
           )}
         </div>
 
@@ -98,11 +97,10 @@ export default function PlantConnection() {
               <div className="flex-1 border-2 border-primary rounded-t-full" />
             </div>
           </div>
-          <div className="pl-4 pr-8 tracking-tight font-['Manrope'] font-semibold text-5xl">
+          <div className="pl-4 pr-8 tracking-tight font-sans font-semibold text-5xl">
             Wartet...
           </div>
         </div>
-        <NavbarSpacer />
 
       </div>
     </div>

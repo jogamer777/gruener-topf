@@ -1,6 +1,6 @@
 # HANDOVER.md – Stand für die nächste Claude-Instanz
 
-*Zuletzt aktualisiert: 2026-12-15 (Phase 0).* Bitte bei jeder größeren Änderung pflegen.
+*Zuletzt aktualisiert: 2026-12-15 (Fundament E0).* Bitte bei jeder größeren Änderung pflegen.
 
 ## Worum geht es?
 Schulprojekt „Grüner Topf“: smarter Pflanztopf. Das **Lite-Gerät** (XIAO ESP32-S3, bereits gelötet) soll bei der Vorführung ohne Router funktionieren:
@@ -45,8 +45,8 @@ bash scripts/build-web.sh        # npm ci + lint + build, dist -> firmware/data/
 bash scripts/check-offline.sh    # prüft firmware/data/ (entpackt) auf externe http(s)://-Referenzen
 cd app && npm run preview -- --port 4177   # Build lokal ansehen: http://localhost:4177/#/onboarding/confirmation
 ```
-Stand: `firmware/data/` = 214969 Bytes (≈ 210 KB; Budget 1,5 MB). Dateien: `index.html.gz`, `assets/index-*.js.gz` (91 KB), `assets/style-*.css.gz`,
-zwei Manrope-woff2 (latin + latin-ext, je ≈ 15/25 KB, nicht gzippt), `monstera.webp` (40 KB), `shapes.webp` (34 KB), SVGs als `.gz`.
+Stand: `firmware/data/` = 309821 Bytes (≈ 300 KB; Budget 1,5 MB, Stand Fundament E0). Dateien: `index.html.gz`, `assets/index-*.js.gz` (91 KB), `assets/style-*.css.gz`,
+zwei Inter-woff2 (latin + latin-ext, ≈ 48/85 KB, nicht gzippt), `monstera.webp` (40 KB), `shapes.webp` (34 KB), SVGs als `.gz`.
 Der ESP muss `*.gz` mit `Content-Encoding: gzip` ausliefern und den MIME-Typ aus dem Namen ohne `.gz` ableiten (`.woff2` → `font/woff2`, `.webp` → `image/webp`).
 
 Bilder neu erzeugen (Originale in `docs/assets-original/`; `sharp` ist devDependency, `cwebp`/`magick` fehlen auf dem Mac):
@@ -77,11 +77,44 @@ scripts/flash.sh build-fs
 - `POST`-Bodies der API brauchen `Content-Type: application/json`, sonst sieht der WebServer den Body nicht.
 - Der Lite hat **keinen** Temperatur- und keinen Luftfeuchte-Sensor.
 
-- Schrift: Manrope kommt als Variable Font aus `@fontsource-variable/manrope` (eigene `@font-face` in `app/src/index.css`, Familienname `Manrope`, 400–800, latin + latin-ext). Kein Google-Fonts-Import mehr.
+- Schrift: **Inter** als Variable Font aus `@fontsource-variable/inter` (eigene `@font-face` in `app/src/index.css`, Familienname `Inter`, 100–900, latin + latin-ext, woff2). Kein Google-Fonts-Import. Manrope und Helvetica Neue (Lizenz) werden nicht verwendet.
 - Bilder im Code ohne führenden Slash (`monstera.webp`), da `base: './'` und die App immer unter `/` liegt. CSS-`url('/shapes.webp')` schreibt Vite automatisch um.
 - `check-offline.sh` whitelistet nur inerte Strings (w3.org-Namespaces, react.dev/errors, reactrouter.com-Hinweistexte, `http://localhost`, tailwindcss.com-Lizenzkommentar).
 - Vite-Config: Mock-API ist als Kommentar vorbereitet (`// import { mockApi } from './vite.mock'`, `// mockApi()`), der Supervisor schaltet sie beim Merge ein.
 - `oxlint` meldet eine bestehende Warnung (`Math.random` in `HalfCircleGrid.tsx`), kein Fehler.
+
+## Frontend-Struktur (Fundament E0, 2026-12-15)
+Alles unter `app/src/`. Neue Seiten füllen nur **vorhandene Seitendateien**, `router.tsx` bleibt unverändert.
+
+| Was | Wo |
+|---|---|
+| Routen (eine Zeile je Route, alphabetisch, ALLE aus `docs/design-gap.md` 5.1–5.3, HashRouter in `App.tsx`) | `router.tsx` (Komponente `AppRoutes`) |
+| Seiten (derzeit Platzhalter mit Figma-Node-ID) | `pages/monitoring/*` (E1), `pages/regulation/*`, `pages/demo/*` (E2), `pages/onboarding/*`, `pages/intro/*`, `pages/RootRedirect.tsx` (E3) |
+| Seitenrahmen mit Live-Aktivität, Tab-Leiste, Titel, Zurück | `components/layout/AppShell.tsx` (Props: `title`, `back`, `action`, `tone`, `liveIsland`, `tabBar`, `titleSize`) |
+| Bausteine | `components/layout/{TabBar,LiveIsland,Placeholder}.tsx`, `components/ui/{BackButton,Card,Button,Toggle,Chip,PageTitle}.tsx` |
+| Farben/Radien/Typo/Schatten/Übergänge | `colors.css` (Variablen, Dark unter `[data-theme="dark"]`, **nicht aktiv**), `index.css` (`@theme`) |
+| Gerätedaten | `hooks/useDeviceState.ts` (`useDeviceState()`), `hooks/DeviceStateProvider.tsx` (EIN Polling), dünne Hülle um `api/useTopf.ts` |
+| Beschriftungen | `lib/labels.ts` (`LABELS`, `SETTING_TITLES`, …) |
+| Schwellen/Formatierer | `lib/health.ts` (≥ 70 stabil, 40–69 Hinweis, < 40 kritisch; Tank < 30 % „fast leer“), `lib/format.ts` |
+
+**Neue Seite anlegen** (Beispiel `pages/monitoring/Tank.tsx`): Platzhalter durch Inhalt ersetzen, Datei- und Komponentenname beibehalten:
+```tsx
+export default function Tank() {
+  const { state, offline } = useDeviceState()
+  return <AppShell back tone="card" title={'Füllstand\nWassertank'}>…</AppShell>
+}
+```
+Karten stehen mit `px-[17px]` Seitenrand in einem Container (Karte setzt keinen Außenabstand); Detailseiten `tone="card"`, Übersichten `tone="bg"`; Onboarding/Intro `tabBar={false} liveIsland={false}`.
+
+**`lib/labels.ts` (wichtig):** Die ehrlichen Lite-Namen stehen nur dort. „Luftfeuchtigkeit“ (Figma) heißt in der App **Bodenfeuchte** (echter Sensor, Regler = Gießschwelle), „Temperatur“ heißt **Gerätetemperatur** mit Chip **„Demo“** (Chip-Temperatur, Regler nur Demo). Seiten importieren `LABELS`/`SETTING_TITLES`/`SETTING_CHIPS`, schreiben die Wörter nie selbst aus. Einmal ändern = überall geändert.
+
+**Dark-Theme:** Tokens sind vorbereitet (`[data-theme="dark"]` in `colors.css`), aber nicht aktiviert, kein Umschalter (Nutzerentscheidung: später). Farb-Utilities: `bg-bg`, `bg-card`, `bg-surface` (= Variable `--white`), `text-ink`, `text-primary`, `bg-secondary`, `bg-mint`, Signalfarben `bg-humidity|tank|temp|danger|coral|light-fill` usw. Alte Namen (`bg-tertiary`, `bg-quaternary`, `text-text-*`) bleiben nur für die Übernahme-Seiten.
+
+**Uhrzeit:** `DeviceStateProvider` schickt einmalig beim ersten erfolgreichen Abruf `POST /api/time` (`{epochMs, utcOffsetMin}`, `api/client.ts: sendTime`). Fehler werden still ignoriert, bis Agent F den Endpunkt ergänzt (Vertrag: `docs/api.md`).
+
+**Zustände ansehen (nur Dev-Server):** `http://localhost:5173/?mock=stabil|warnung|kritisch|offline#/monitoring` überlagert Gesundheit/Tank/Offline in `useDeviceState` (`hooks/deviceStateMock.ts`); im Build entfällt der Code.
+
+**Alte Übernahme-Seiten:** `pages/home/Home.tsx`, `pages/onboarding/{Onboarding.tsx,steps/*}`, `regulation/detail/{Slider.tsx,settings.ts}` sind nicht mehr geroutet und dienen E1/E3/E2 als Vorlage (jeweils löschen, wenn übernommen). Der alte Inhalt von `Regulation.tsx`/`RegulationDetail.tsx` steht in `git show cea533b:app/src/pages/regulation/…`.
 
 ## Nächste Schritte
 Siehe `TASKS.md`. Phase 0 (Repo, Gerüst) abgeschlossen, Phase 1: Agent A (Design-Analyse) fertig, siehe `docs/design-spec.md` und `docs/design-gap.md`; B–D laufen parallel.

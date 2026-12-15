@@ -1,4 +1,4 @@
-import type { SettingsPatch, TopfState, WaterResult } from './types'
+import type { SettingsPatch, TimePayload, TopfState, WaterResult } from './types'
 
 const REQUEST_TIMEOUT_MS = 4000
 
@@ -59,3 +59,16 @@ export const startWater = (seconds: number) =>
 export const stopWater = () => request<WaterResult>('/api/water/stop', 'POST')
 
 export const refillTank = () => request<TopfState>('/api/tank/refill', 'POST')
+
+/**
+ * Handy-Uhrzeit an den Topf schicken (er hat keine Uhr, nötig für den Lichtplan).
+ * Platzhalter: `POST /api/time` ergänzt Agent F im Vertrag (docs/api.md). Bis dahin
+ * antwortet der Topf mit 404 – der Aufrufer ignoriert Fehler still.
+ */
+export const sendTime = () => {
+  const payload: TimePayload = {
+    epochMs: Date.now(),
+    utcOffsetMin: -new Date().getTimezoneOffset(),
+  }
+  return request<unknown>('/api/time', 'POST', payload)
+}

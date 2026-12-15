@@ -13,6 +13,8 @@ export interface UseTopf {
   offline: boolean
   /** Letzte Fehlermeldung oder `null`. */
   error: string | null
+  /** Zeitpunkt (ms seit 1970) des letzten erfolgreichen Abrufs, `null` vor der ersten Antwort. */
+  lastSeen: number | null
   /** Einstellung ändern; die Anzeige springt sofort um (optimistisch), bei Fehler zurück. */
   setSetting: (key: SettingKey, patch: Partial<Setting>) => Promise<void>
   water: (seconds: number) => Promise<void>
@@ -31,6 +33,7 @@ export function useTopf(): UseTopf {
   const [state, setState] = useState<TopfState | null>(null)
   const [offline, setOffline] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [lastSeen, setLastSeen] = useState<number | null>(null)
   const failures = useRef(0)
   // Zähler laufender Schreibzugriffe: solange > 0, werden Polling-Antworten verworfen,
   // damit sie das optimistische Update nicht überschreiben.
@@ -40,6 +43,7 @@ export function useTopf(): UseTopf {
     failures.current = 0
     setOffline(false)
     setError(null)
+    setLastSeen(Date.now())
     setState(next)
   }, [])
 
@@ -125,5 +129,5 @@ export function useTopf(): UseTopf {
     }
   }, [onSuccess, onFailure])
 
-  return { state, offline, error, setSetting, water, stopWater: stop, refill, refresh }
+  return { state, offline, error, lastSeen, setSetting, water, stopWater: stop, refill, refresh }
 }

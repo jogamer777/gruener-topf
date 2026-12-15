@@ -1,14 +1,110 @@
-@import "tailwindcss";
+/*
+ * Farb-Tokens (Quelle: docs/design-spec.md, Abschnitt 1.1).
+ * Light ist aktiv. Die Dark-Werte stehen unter [data-theme="dark"] bereit,
+ * werden aber bewusst NICHT aktiviert (kein Umschalter, Entscheidung des Nutzers: später).
+ */
+:root {
+  --bg: #E7E0D0;          /* Seitenhintergrund, Tab-Leiste, Listeneinträge in Karten */
+  --card: #EFECE6;        /* Karten, Detailseiten-Hintergrund */
+  --primary: #5C5E3A;     /* Dunkelgrün: Sekundärtext, Zurück, Überspringen */
+  --secondary: #949863;   /* Hellgrün: Ring, Primär-Buttons, Schalter an */
+  --ink: #000000;         /* Haupttext, aktiver Tab */
+  --white: #FFFFFF;       /* Regler-Spur, Tank-Spur, Tageskarten */
+  --white-79: rgb(255 255 255 / 0.79);   /* Ring-Spur der Healthbar */
+  --white-96: rgb(255 255 255 / 0.96);   /* Mitteilungs-Banner */
+  --mint: #CDD6A0;        /* „Empfohlen“-/„Demo“-Chip, Idealbereich */
+  --muted: #78786E;       /* Zeitstempel, App-Name im Banner */
+  --grey-track: #D6D3CB;  /* „Keine Zeitangaben“ */
+  --ink-50: rgb(0 0 0 / 0.5);            /* Tank-Skala-Ziffern */
 
-@theme {
-    --color-primary: #5C5E3A; /*Dunkelgrün*/
-    --color-secondary: #949863; /*Hellgrün*/
-    --color-tertiary: #EFECE6; /*Weiß*/
-    --color-quaternary: #E7E0D0; /*Eierschalenweiß*/
+  /* Feste Signal- und Datenfarben (in Light und Dark gleich) */
+  --temp: #EA5858;
+  --temp-band: rgb(240 129 103 / 0.5);
+  --humidity: #84B7FF;
+  --tank: #9FBCEE;
+  --danger: #E54747;      /* Tank kritisch, Chip „fast leer“ */
+  --danger-text: #E62121; /* Warnzahl „1 Tag“ */
+  --action-dark: #444444; /* Button „Jetzt Wasser auffüllen“ */
+  --light-fill: #FFC738;  /* Licht-Regler */
+  --light-phase: #FADF71;
+  --dark-phase: #676F97;
+  --status-stable: rgb(162 168 82 / 0.52);
+  --status-critical: rgb(229 71 71 / 0.44);
+  /* Zwischenstufe „Hinweis“ (40–69 %): im Figma nicht gezeichnet, Entscheidung E0: Koralle, matter */
+  --status-notice: rgb(240 115 86 / 0.32);
+  --status-stable-text: #5C5E3A;
+  --status-notice-text: #7A3A22;
+  --status-critical-text: #6B1F1F;
+  --coral: #F07356;       /* Warnung, Badge, Offline-Icon, Tipp kritisch */
+  --island: #000000;      /* Live-Aktivität Insel */
+  --island-green: #B0C470;
+  --island-label: #AAAAA0;
+  --offline: #2D2E26;
+  --offline-text: #DCDCD2;
+}
 
-    --color-border: #000000; /*Pures Schwarz*/
+[data-theme="dark"] {
+  --bg: #1C1D18;
+  --card: #282923;
+  --primary: #A0A66E;     /* Fläche; Text wäre #BEC494 */
+  --secondary: #949863;
+  --ink: #ECE8DE;
+  --white: #3A3B34;
+  --white-79: rgb(58 59 52 / 0.79);
+  --white-96: rgb(58 59 52 / 0.96);
+  --mint: #48502E;
+  --muted: #A5A59B;
+  --grey-track: #484840;
+  --ink-50: rgb(236 232 222 / 0.5);
+}
 
-    --color-text-primary: #000000; /*Pures Schwarz*/
-    --color-text-secondary: #E7E0D0; /*Eierschalenweiß*/
-    --color-text-tertiary: #5C5E3A; /*Dunkelgrün*/
+/*
+ * Tailwind-Utilities (`bg-card`, `text-ink`, `bg-surface` …). `inline`, damit die
+ * Utilities auf die CSS-Variablen oben verweisen und der Dark-Wert greift.
+ * `bg-surface` = Variable `--white` (eigener Name, damit Tailwinds `white` unberührt bleibt).
+ */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-ink: var(--ink);
+  --color-surface: var(--white);
+  --color-surface-79: var(--white-79);
+  --color-surface-96: var(--white-96);
+  --color-mint: var(--mint);
+  --color-muted: var(--muted);
+  --color-grey-track: var(--grey-track);
+  --color-ink-50: var(--ink-50);
+
+  --color-temp: var(--temp);
+  --color-temp-band: var(--temp-band);
+  --color-humidity: var(--humidity);
+  --color-tank: var(--tank);
+  --color-danger: var(--danger);
+  --color-danger-text: var(--danger-text);
+  --color-action-dark: var(--action-dark);
+  --color-light-fill: var(--light-fill);
+  --color-light-phase: var(--light-phase);
+  --color-dark-phase: var(--dark-phase);
+  --color-status-stable: var(--status-stable);
+  --color-status-critical: var(--status-critical);
+  --color-status-notice: var(--status-notice);
+  --color-status-stable-text: var(--status-stable-text);
+  --color-status-notice-text: var(--status-notice-text);
+  --color-status-critical-text: var(--status-critical-text);
+  --color-coral: var(--coral);
+  --color-island: var(--island);
+  --color-island-green: var(--island-green);
+  --color-island-label: var(--island-label);
+  --color-offline: var(--offline);
+  --color-offline-text: var(--offline-text);
+
+  /* Alte Namen der Übernahme-Seiten (pages/home, onboarding, regulation) – nicht für neuen Code */
+  --color-tertiary: var(--card);
+  --color-quaternary: var(--bg);
+  --color-border: #000000;
+  --color-text-primary: #000000;
+  --color-text-secondary: #E7E0D0;
+  --color-text-tertiary: #5C5E3A;
 }
