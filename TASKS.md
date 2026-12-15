@@ -20,21 +20,20 @@ Legende: `[ ]` offen · `[~]` in Arbeit (Agent nennen) · `[x]` fertig
   - [x] `AppShell`, `TabBar`, `LiveIsland`, `ui/{BackButton,Card,Button,Toggle,Chip,PageTitle}`
   - [x] `useDeviceState` + `DeviceStateProvider` (ein Polling), `sendTime()`-Platzhalter, `lib/health.ts`, `lib/labels.ts`
   - [x] `router.tsx` mit allen Routen und Platzhalterseiten, `Navbar` und Test-Platzhalter entfernt
-- [ ] **E1 Frontend Home:** Live-Daten (Healthbar, Temperatur, Tank) per Polling
-  - [ ] E1 Komponenten: `RingGauge`, `TubeGauge`, `MetricCard` (`components/monitoring/`)
-  - [ ] E1 `/monitoring` Übersicht mit 5 Kacheln, Glocke, Offline-Variante (`259:131`, `2019:716`)
-  - [ ] E1 `/monitoring/healthbar` stabil + kritisch + Laden-Animation, Verlauf (`259:1439`, `259:1912`)
-  - [ ] E1 `/monitoring/tank` normal + Warnung (`259:1253`, `259:1344`)
-  - [ ] E1 `/monitoring/light` Lichtzyklus (`259:945`)
-  - [ ] E1 `/monitoring/temperature` und `/monitoring/humidity` (Lite: Gerätetemperatur „Demo“, Bodenfeuchte) (`259:1499`, `2017:608`)
-  - [ ] E1 `/monitoring/notifications` + Push-Banner (`2019:631`, `2019:826`–`2019:1044`)
+- [x] **E1 Frontend Home:** Live-Daten (Healthbar, Temperatur, Tank) per Polling
+  - [x] E1 Komponenten: `RingGauge`, `TubeGauge`, `MetricCard` (`components/monitoring/`)
+  - [x] E1 `/monitoring` Übersicht mit 5 Kacheln, Glocke, Offline-Variante (`259:131`, `2019:716`)
+  - [x] E1 `/monitoring/healthbar` stabil + kritisch + Laden-Animation, Verlauf (`259:1439`, `259:1912`)
+  - [x] E1 `/monitoring/tank` normal + Warnung (`259:1253`, `259:1344`)
+  - [x] E1 `/monitoring/light` Lichtzyklus (`259:945`)
+  - [x] E1 `/monitoring/temperature` und `/monitoring/humidity` (Lite: Gerätetemperatur „Demo“, Bodenfeuchte) (`259:1499`, `2017:608`)
+  - [x] E1 `/monitoring/notifications` + Push-Banner (`2019:631`, `2019:826`–`2019:1044`)
 - [x] **E2 Frontend Regulation:** Slider/Detail mit POST an `/api/settings`
   - [x] E2 Komponenten: `Regler`, `MiniRegler`, `ModeSwitch` (`components/regulation/`)
   - [x] E2 `/regulation` Übersicht mit Mini-Reglern, Heute-Karte, Bewässerungs-Karte (`259:715`)
   - [x] E2 Detailseiten `/regulation/rimlight|moisture|temperature` Manuell/Automatik (`259:325`–`259:807`)
   - [x] E2 `/regulation/watering` Ruhe/Läuft/Fertig (`2016:541`, `2016:610`, `2016:679`)
   - [x] E2 `/demo` Einstellungen (Demo) (`2008:362`)
-
 - [x] **E3 Frontend Onboarding:** Verbindungs- und Wasserschritt echt anbinden, fehlende Screens aus Figma (Branch `agent/e3-onboarding`)
   - [x] E3 Fundament zuerst: durch Fundament E0 erledigt (siehe oben)
   - [x] E3 Onboarding `/onboarding/*`: Start, Verbinden (WLAN statt Bluetooth), Pflanze, Bestätigung, Wasser, Fertig (`259:4`–`259:69`, `261:330`–`261:415`)

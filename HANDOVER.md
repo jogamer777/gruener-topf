@@ -146,6 +146,15 @@ Dateien: `pages/regulation/{Regulation,Watering}.tsx`, `pages/regulation/detail/
 - **Schrift:** Die Titel/Schritte in Helvetica Neue Bold sind in Figma ≈ 10 % schmaler als Inter. Auf den Onboarding-Seiten ist die Laufweite deshalb auf −0,05 … −0,065 em gesetzt, damit Zeilenbreiten und Umbrüche zum Design passen (Kopfzeile bei 402 px gegen die Figma-PNGs gemessen).
 - **Adresse:** Der Hinweis auf der Fehlerseite nennt `192.168.4.1` ohne `http://`, weil `scripts/check-offline.sh` jede `http(s)://`-Zeichenkette im Build beanstandet.
 
+### Monitoring (E1, `agent/e1-monitoring`)
+Seiten `pages/monitoring/*`, Bausteine `components/monitoring/*` (`RingGauge`, `TubeGauge`, `MetricCard`, `LightBars`, `DayCard`, `FactorRow`, `TipCard`, `OfflineBanner`, `NotificationItem`, `NotificationBanner`, `MonitoringShell` = `AppShell` + Banner + Auswertung der Zustandswechsel, `WideButton`, `HealthHistory`, `HistoryChart`).
+- **Logik** (alles reine Funktionen, leicht änderbar): `lib/monitoringScores.ts` (Faktoren Wasser/Licht/Gerätetemp./Bodenfeuchte, Idealbereich = Gießschwelle bis 70 %, Tipps), `lib/monitoringLight.ts` (Lichtplan -> Tagesdarstellung), `lib/events.ts` (Mitteilungen), `lib/monitoringHistory.ts` + `hooks/monitoring*.ts` (App-Verlauf), `lib/monitoringFormat.ts`.
+- **Mitteilungen:** `diffEvents()` vergleicht einen gespeicherten Schnappschuss mit dem neuen Zustand (Tank niedrig/aufgefüllt, kritisch/wieder stabil, offline/online, gegossen, Lichtphase). Speicher `localStorage` (`gt.events` max. 50, `gt.events.snapshot`, `gt.events.readAt`, `gt.notify.tank`). Es laufen nur Seiten unter `/monitoring` (`MonitoringShell` -> `useMonitoringTracker`); der Schnappschuss holt Wechsel nach. Besser wäre einmal global in `App.tsx` (nicht E1-Bereich). Das State-Feld `notice` (`{seq,kind}`) steht noch nicht in `docs/api.md` und wird ignoriert.
+- **Verlauf:** Healthbar 7 Tage = Tagesmittel in `gt.health.days`; Bodenfeuchte = `GET /api/history` (4 h), sonst `gt.moisture.log` (alle 5 min, 48 Punkte). Beides ist App-Sammlung und wird so beschriftet, nicht als Sensorhistorie.
+- **Lichtzyklus:** Der Topf kennt nur einen täglichen Plan (`state.light`); alle sieben Tage zeigen denselben Plan. Plan aus = graue Säulen „Keine Zeitangaben“.
+- **Tank:** „noch X Gießvorgänge“ = `floor(tankMl / portionMl)` (Schätzung, Tank wird berechnet). Warnung bei `isTankLow()` (< 30 %, wie die Live-Aktivität). „Jetzt Wasser auffüllen“ fragt zur Sicherheit zweimal (setzt den Tank per `refill()` auf voll).
+- Vorschau: `?mock=stabil|warnung|kritisch|offline#/monitoring`; beim Wechsel zwischen Vorschauen entstehen echte Mitteilungen (Banner). Zum Zurücksetzen `localStorage.clear()`.
+
 ## Nächste Schritte
 Siehe `TASKS.md`. Phase 0 (Repo, Gerüst) abgeschlossen, Phase 1: Agent A (Design-Analyse) fertig, siehe `docs/design-spec.md` und `docs/design-gap.md`; B–D laufen parallel.
 
