@@ -16,3 +16,4 @@ figma-token*
 
 # Admin-PIN und lokale Einstellungen (Repo ist öffentlich!)
 firmware/topf/config.local.h
+firmware/topf/build/
