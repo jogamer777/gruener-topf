@@ -18,24 +18,27 @@
 
 ## Funktionen im Panel
 1. **Faktoren überschreiben:** Bodenfeuchte %, Tankinhalt ml, Gerätetemperatur, Health, Uhrzeit/Lichtplan. Je Faktor „echt“ oder „simuliert“; „Alles zurück auf echt“.
-2. **Ereignisse (Presets):** Tank Warnung · Tank leer · Pflanze durstig · Pflanze kritisch · alles stabil · Gießen fertig · Mitteilung testen · Sensor offline simulieren · App-Offline-Banner (nur App).
+2. **Ereignisse (Presets):** Tank Warnung · Tank leer · Pflanze durstig · Pflanze kritisch · alles stabil · Gießen fertig · Mitteilung testen · Sensor offline simulieren · App-Offline-Banner (ab v1.3 für alle Handys, Sim-Feld `appOffline`).
 3. **Geräteaktionen mit Limit:** Tank „voll“, Lichtplan setzen, Zeit neu senden, LED-Test (kurz), Gießen.
 4. **Kalibrierung:** Gießschwelle, `ML_PER_SECOND`, Sensor-Rohwerte trocken/nass, LED-Helligkeitslimit; in Preferences gespeichert, „Werkseinstellung“-Knopf.
 
 ## Oberfläche (AD-UI)
 - `/admin`: Ziffernblock (4–8 Ziffern, Haken bestätigt, Tastatur geht auch). Falsche PIN zeigt die Restversuche, nach der Sperre zählt die Seite die Wartezeit herunter. Mit gültigem Token geht es direkt ins Panel.
-- `/admin/panel`, Karten von oben: **Status** („Demo-Modus aktiv“ mit den simulierten Faktoren / „Alle Werte echt“, „Alles echt“, „Abmelden“) · **Ereignisse** (8 Presets + Schalter „App offline zeigen“) · **Werte simulieren** (je Faktor Schalter echt/simuliert, darunter Regler bzw. Uhrzeit; „Sensor offline“ als Schalter) · **Topf** (Tank voll, LED-Test, Uhrzeit = Handy-Zeit neu senden, Lichtplan, Zur Bewässerung) · **Kalibrierung** (Formular, „Speichern“ erst nach Änderung, Prüfung trocken − nass ≥ 200, „Werkseinstellung“ mit Nachfrage) · **Vorführung** („Einrichtung neu starten“ mit Nachfrage → `resetOnboarding()` und `/`).
+- `/admin/panel`, Karten von oben: **Status** („Demo-Modus aktiv“ mit den simulierten Faktoren / „Alle Werte echt“, „Alles echt“, „Abmelden“) · **Ereignisse** (8 Presets + Schalter „App offline zeigen“) · **Werte simulieren** (je Faktor Schalter echt/simuliert, darunter Regler bzw. Uhrzeit; „Sensor offline“ als Schalter) · **Topf** (Zeile „Ring am Topf: …“ aus `ring` im Admin-State, Schalter „Ring pulsiert bei ‚alles gut‘“, Tank voll, LED-Test, Uhrzeit = Handy-Zeit neu senden, Lichtplan, Zur Bewässerung) · **Kalibrierung** (Formular, „Speichern“ erst nach Änderung, Prüfung trocken − nass ≥ 200, „Werkseinstellung“ mit Nachfrage) · **Vorführung** („Einrichtung neu starten“ mit Nachfrage → `resetOnboarding()` und `/`).
 - Jede Aktion meldet sich unten kurz („Tank Warnung ausgelöst“, Fehler rot, z. B. „Pumpe läuft“). Nach Ablauf des Tokens (401) geht es zurück zur PIN.
-- Chip **„Demo-Modus aktiv“** unter der Live-Aktivität auf allen Seiten mit Insel, solange `sim.active` oder „App offline zeigen“ an ist; Tippen öffnet das Panel.
-- Schalter **„Demo-Hinweis ausblenden“** (Statuskarte): verbirgt den Chip auf allen Seiten, damit simulierte Werte in der Vorführung echt wirken (`lib/demoChip.ts`, `localStorage` `gt.demo.hideChip`, bleibt auch nach Schließen des Tabs). Gilt nur für dieses Handy; andere Handys im Hotspot zeigen den Chip weiter. Die Statuskarte im Panel nennt die Simulation trotzdem, und die Automatik gießt weiterhin nicht.
-- „App offline zeigen“ (`lib/demoOffline.ts`, `sessionStorage`) wirkt nur in dieser App: `DeviceStateProvider` meldet offline, das Polling läuft weiter.
+- Chip **„Demo-Modus aktiv“** unter der Live-Aktivität auf allen Seiten mit Insel, solange `sim.active && sim.hint` (auch bei „App offline zeigen“, das ist ein Sim-Feld); Tippen öffnet das Panel.
+- **Ab v1.3 liegen alle Vorführ-Schalter am Topf und gelten für alle Handys im Hotspot** (vorher nur auf dem Admin-Handy, was beim Vorführen mit zweitem Handy nichts brachte):
+  - **„Demo-Hinweis ausblenden“** (Statuskarte) → `config.demoHint` (Preferences, übersteht den Neustart, „Werkseinstellung“ schaltet ihn wieder an). Die App liest `sim.hint` aus `GET /api/state`. Die Statuskarte nennt die Simulation trotzdem, die Automatik gießt weiterhin nicht.
+  - **„App offline zeigen“** (Ereignisse) → Sim-Feld `appOffline` (nur RAM, „Alles echt“ räumt es ab). `DeviceStateProvider` meldet dann offline, das Polling läuft weiter; das Admin-Panel bleibt bedienbar.
+  - **„Ring pulsiert bei ‚alles gut‘“** (Topf) → `config.ringIdlePulse`. Aus = Ring leuchtet im Zustand „alles gut“ ruhig grün; Warnfarben pulsieren immer.
+- Nur auf dem eigenen Handy wirkt weiter **„Einrichtung neu starten“** (Onboarding-Flag im `localStorage`). Auf einem Vorführ-Handy: Regulation → Zahnrad → „Einrichtung von vorne“.
 - Code: `pages/admin/{AdminLogin,AdminPanel}.tsx`, `components/admin/*`, `api/useAdmin.ts` (Aktionen liefern `{ ok, error }`).
 
-## Endpunkte (Vertrag v1.2, umgesetzt)
+## Endpunkte (Vertrag v1.3, umgesetzt)
 Alle Einzelheiten (Fehlercodes, Wertebereiche, Preset-Tabelle) stehen in `docs/api.md`, Abschnitt „Admin-Modus (v1.2)“:
 `POST /api/admin/login`, `POST /api/admin/logout`, `GET /api/admin/state`, `POST /api/admin/sim` (Teilmengen; `null` = zurück auf echt), `POST /api/admin/event {name}`, `POST /api/admin/config`, `POST /api/admin/reset` (`scope` `sim`/`config`/`all`), `POST /api/admin/tank/fill`, `POST /api/admin/led-test`. `GET /api/state` bekommt `moistureValid`, `sim:{active, fields[]}` und `notice:{seq, kind}|null` (jüngstes Ereignis, ca. 20 s sichtbar, die App zeigt jedes `seq` einmal).
 
-**Abweichungen vom ursprünglichen Konzept:** „Zeit neu senden“ und „Lichtplan setzen“ laufen weiter über die normalen Endpunkte `POST /api/time` und `POST /api/light` (kein Admin-Token nötig); „Gießen“ ebenso über `POST /api/water` (keine Umgehung der Limits). „App-Offline-Banner“ ist nur eine App-Funktion und braucht keinen Endpunkt. Eine simulierte Uhrzeit (`localMinutes`) steht fest und läuft nicht weiter.
+**Abweichungen vom ursprünglichen Konzept:** „Zeit neu senden“ und „Lichtplan setzen“ laufen weiter über die normalen Endpunkte `POST /api/time` und `POST /api/light` (kein Admin-Token nötig); „Gießen“ ebenso über `POST /api/water` (keine Umgehung der Limits). „App-Offline-Banner“ war bis v1.2 nur eine App-Funktion; seit v1.3 ist es das Sim-Feld `appOffline`, damit es alle Handys erreicht. Eine simulierte Uhrzeit (`localMinutes`) steht fest und läuft nicht weiter.
 
 ## Reihenfolge
 F und E0 zuerst mergen → AD-FW → AD-UI → QA-Admin.

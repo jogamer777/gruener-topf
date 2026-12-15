@@ -53,7 +53,7 @@ Reihenfolge: erst F und E0 mergen, dann AD-FW, danach AD-UI (+ Einstieg über E2
 
 ## Phase 3
 - [x] **P1 Polish** (Branch `agent/p1-polish` + Supervisor): Mitteilungen app-weit, Offline-Banner auf Detailseiten, Tab Regulation aktiv auf `/demo`/`/admin*`, Altteile entfernt (`MainLayout`, `ui/circles`, `Placeholder`, `shapes.webp`, alte SVGs)
-- [~] **G QA:** Lint/Typecheck/Build/Host-Tests, Admin-Oberfläche und Figma-Vergleich aller 44 Screens erledigt (`docs/qa.md` 3a, A-Befunde behoben bis auf das unscharfe Bauhaus-Muster). Offen: Bauhaus-Muster neu exportieren, C-Entscheidungen aus `docs/qa.md` 3a, Firmware-Compile (auf dem letzten Rechner fehlte `arduino-cli`), echte Handys im Hotspot
+- [~] **G QA:** Lint/Typecheck/Build/Host-Tests, Admin-Oberfläche und Figma-Vergleich aller 44 Screens erledigt (`docs/qa.md` 3a, A-Befunde behoben bis auf das unscharfe Bauhaus-Muster). Offen: Bauhaus-Muster neu exportieren, C-Entscheidungen aus `docs/qa.md` 3a, echte Handys im Hotspot (Firmware-Compile v1.3 erledigt)
 - [~] **H Doku:** `docs/demo-ablauf.md`, README, `docs/qa.md` erledigt; `HANDOVER.md` laufend gepflegt
 
 ## Phase 4 – Supervisor
@@ -70,3 +70,4 @@ Reihenfolge: erst F und E0 mergen, dann AD-FW, danach AD-UI (+ Einstieg über E2
 ## Offene Entscheidungen
 - (entschieden, vom Nutzer) „Luftfeuchtigkeit“ = Bodenfeuchte-Schwelle, „Temperatur“ = Gerätetemperatur (nur Anzeige, `temperature.value` nur gespeichert), Rimlight = Leuchtstäbe; Hotspot bleibt offen; Handy darf die Uhrzeit senden; Tank 400 ml / Portion 60 ml
 - Vorführtermin (alter Stand: Montag 10:00)
+- [x] **API v1.3 (Ring & Mehrgeräte):** `docs/api.md` zuerst; Schalter „Ring pulsiert bei ‚alles gut‘“ (`config.ringIdlePulse`), „Demo-Hinweis ausblenden“ und „App offline zeigen“ wirken jetzt am Topf für alle Handys (`config.demoHint`/`sim.hint`, Sim-Feld `appOffline`), `ring` im Admin-State, Presets reihenfolgeunabhängig, zufälliger `notice.seq`-Start. Firmware kompiliert, Host-Test 3258/0, QA-Admin 50/50, Zwei- und Drei-Handy-Test gegen den Mock. Am Gerät noch nicht geprüft

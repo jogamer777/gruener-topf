@@ -13,16 +13,18 @@
 | Web-Build + Größenbudget | `bash scripts/build-web.sh` | ✅ 365 595 Bytes von 1 572 864 |
 | Keine Internet-Referenzen | `bash scripts/check-offline.sh` | ✅ |
 | Host-Test Logik | `firmware/test/logic_test.cpp` | ✅ 100 Prüfungen, 0 Fehler |
-| Host-Test Admin | `firmware/test/admin_test.cpp` | ✅ 1620 Prüfungen, 0 Fehler |
-| Firmware kompilieren | `arduino-cli compile …` (siehe HANDOVER) | ⚠️ in dieser Runde **nicht gelaufen** (kein `arduino-cli` auf dem Rechner). HANDOVER führt den Befehl als „verifiziert“ (frühere Runde); `firmware/topf/` wurde in dieser Runde nicht geändert |
+| Host-Test Admin | `firmware/test/admin_test.cpp` | ✅ 3258 Prüfungen, 0 Fehler (v1.3, mit `-include unistd.h`) |
+| Firmware kompilieren | `arduino-cli compile …` (siehe HANDOVER) | ✅ v1.3 / fw 0.4.0: 1 027 604 Bytes (30 %), 48 248 Bytes RAM, keine Warnung im eigenen Code. Noch nicht geflasht |
 | Test-PIN nicht im Build | `zcat < firmware/data/assets/index-*.js.gz \| grep -c "Test-PIN"` | ✅ 0 (der Hinweis steht nur im Dev-Server) |
 
 ## 2. QA-Admin gegen den Mock (`scripts/qa-admin.mjs`)
 
-Aufruf: `bash scripts/dev.sh --port 5197 --strictPort &` und dann `node scripts/qa-admin.mjs http://localhost:5197`. Ergebnis: **37 OK, 0 FAIL**.
+Aufruf: `bash scripts/dev.sh --port 5197 --strictPort &` und dann `node scripts/qa-admin.mjs http://localhost:5197`. Ergebnis (v1.3): **50 OK, 0 FAIL**.
 
 | Bereich | Geprüft | Ergebnis |
 | --- | --- | --- |
+| v1.3 Schalter | `ringIdlePulse`/`demoHint` Standard an, einzeln umschaltbar, Zahl statt `bool` → 400 ohne Änderung, `sim.hint` folgt, Reset config stellt zurück; `appOffline` in `sim.fields`, sperrt Automatik, „Alles echt“ räumt ab | ✅ |
+| v1.3 Ring | 36 Preset-Paare (jedes nach jedem): `ring` immer in der Ereignisfarbe; `notify_test` → `flash`, danach wie vorher; `watered` nach `tank_empty` → `level`, danach `ok` statt rot | ✅ |
 | Anmeldung | Test-PIN → Token (32 Hex, 1800 s); PIN als Zahl → 400; ohne/falsches Token → 401 | ✅ |
 | Fehlversuche | 401 mit `attemptsLeft` 2, dann 1 (auch bei falschem Format), 3. Versuch → 423 mit `Retry-After`/`retryAfterS` | ✅ |
 | Sperre | Richtige PIN während der Sperre → 423; bestehende Tokens bleiben gültig; nach Ablauf klappt das Login (Oberfläche, siehe 3.) | ✅ |

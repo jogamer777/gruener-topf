@@ -100,6 +100,7 @@ sim::Calibration hwGetCalibration();
 bool hwApplyCalibration(const sim::CalPatch &p);     // klemmt, alles oder nichts, speichert in Preferences
 void hwResetConfig();                                // Werkseinstellung: Kalibrierung, Einstellungen, Lichtplan
 bool hwLedTest(int *remainingS);                     // startet den Farbdurchlauf (5 s); false, solange die Pumpe läuft
+sim::RingMode hwRingMode();                          // v1.3: was der LED-Ring gerade zeigt (für den Admin-State)
 
 // Einstellungen (Werte werden geklemmt und in Preferences gespeichert)
 Settings hwGetSettings();

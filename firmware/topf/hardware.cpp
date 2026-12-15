@@ -3,6 +3,7 @@
 #include "logic.h"
 #include <FastLED.h>
 #include <Preferences.h>
+#include <esp_random.h>
 #include <esp_timer.h>
 #include <sys/time.h>
 #include <time.h>
@@ -309,6 +310,8 @@ static void speichereKalibrierung() {
   speicher.putUShort("cwet", cal.wetRaw);
   speicher.putFloat("mlps", cal.mlPerSecond);
   speicher.putUShort("ledma", cal.ledMaxMa);
+  speicher.putBool("rpuls", cal.ringIdlePulse);   // v1.3
+  speicher.putBool("dhint", cal.demoHint);        // v1.3
 }
 
 static void ladeKalibrierung() {
@@ -318,6 +321,9 @@ static void ladeKalibrierung() {
   p.wet = speicher.getUShort("cwet", SENSOR_NASS);
   p.ml = speicher.getFloat("mlps", ML_PER_SECOND);
   p.led = speicher.getUShort("ledma", sim::LED_MA_HARD_MAX);
+  p.hasPulse = p.hasHint = true;
+  p.pulse = speicher.getBool("rpuls", true);
+  p.hint = speicher.getBool("dhint", true);
   sim::Calibration neu = { SENSOR_TROCKEN, SENSOR_NASS, ML_PER_SECOND, sim::LED_MA_HARD_MAX, settings.moisture.value };
   if (sim::applyCalPatch(neu, p)) cal = neu;   // ungültig gespeichert (z. B. beschädigt): Werkseinstellung
   cal.thresholdPct = settings.moisture.value;
@@ -329,7 +335,9 @@ void hwSimClear() { simState.clear(); }
 bool hwAutoWaterBlocked() { return simState.active(); }
 
 void hwAdminEvent(sim::Preset p) {
-  sim::applyPreset(simState, p, settings.moisture.value, TANK_ML);
+  // Wirksame Werte vor dem Preset: damit räumt es Ring-Zustände mit höherem Vorrang ab (docs/api.md v1.3)
+  sim::Effective vorher = { hwTankMl(), hwMoisturePct() };
+  sim::applyPreset(simState, p, settings.moisture.value, TANK_ML, vorher, PORTION_ML);
   unsigned long jetzt = millis();
   notice.fire(p, jetzt);
   if (p == sim::P_WATERED) anzeigeBis = jetzt + 5000;      // wie nach echtem Gießen: 5 s Füllstand (Pumpe läuft NICHT)
@@ -395,6 +403,27 @@ bool hwLedTest(int *remainingS) {
 }
 
 // ---------- LEDs ----------
+static bool ledTestLaeuft(unsigned long jetzt) { return ledTestAktiv && !pumpeAn && jetzt - ledTestStart < LED_TEST_MS; }
+
+// Was der Ring zeigt (sim::ringMode, am Host getestet). Folgt den wirksamen (ggf. simulierten) Werten.
+static sim::RingMode ringJetzt(unsigned long jetzt) {
+  sim::RingInput in;
+  in.ledTest = ledTestLaeuft(jetzt);
+  in.pump = pumpeAn;
+  in.flash = jetzt < blitzBis;
+  in.level = jetzt < anzeigeBis;
+  in.tankMl = hwTankMl();
+  in.portionMl = PORTION_ML;
+  in.tankPct = hwTankPct();
+  in.moistureValid = hwMoistureValid();
+  in.moisturePct = hwMoisturePct();
+  in.thresholdPct = settings.moisture.value;
+  in.health = hwHealth();
+  return sim::ringMode(in);
+}
+
+sim::RingMode hwRingMode() { return ringJetzt(millis()); }
+
 static void zeigeFuellstand() {
   int n = ceil(RING * hwTankMl() / TANK_ML);
   for (int i = 0; i < RING; i++) led[i] = i < n ? CRGB(0, 60, 255) : CRGB(8, 8, 8);
@@ -445,28 +474,21 @@ static void lichtUpdate() {
   uint8_t staebeHell = staebeAn ? (uint8_t)(settings.rimlight.value * 255 / 100) : 0;
 
   // Die Anzeige folgt den wirksamen (ggf. simulierten) Werten, damit Ereignisse am Gerät sichtbar sind.
-  float tankAnzeige = hwTankMl();
-  bool leer = tankAnzeige < PORTION_ML;
-  if (pumpeAn) {
+  sim::RingMode modus = ringJetzt(jetzt);
+  if (modus == sim::RING_PUMP) {
     fadeToBlackBy(led, RING, 60);   // blaues Lauflicht, solange die Pumpe läuft
     led[(jetzt / 50) % RING] = CRGB(0, 120, 255);
     fill_solid(stab, STAEBE, CRGB(0, 40, 120));
     nscale8(stab, STAEBE, staebeHell);
   } else {
-    if (jetzt < blitzBis) {
+    if (modus == sim::RING_FLASH) {
       fill_solid(led, RING, CRGB(120, 120, 120));   // Preset notify_test: kurzes Aufblitzen
-    } else if (jetzt < anzeigeBis) {
+    } else if (modus == sim::RING_LEVEL) {
       zeigeFuellstand();
     } else {
-      bool trocken = hwMoistureValid() && hwMoisturePct() < settings.moisture.value;
-      CRGB f;
-      uint8_t takt = 10;
-      if (leer) { f = CRGB(255, 0, 0); takt = 40; }                         // Tank leer
-      else if (!hwMoistureValid()) { f = CRGB(160, 0, 255); takt = 20; }    // Sensor offline (violett)
-      else if (trocken) { f = CRGB(255, 110, 0); if (hwHealth() < 40) takt = 40; }   // Erde trocken (kritisch: schneller)
-      else if (hwTankPct() < 30) f = CRGB(255, 190, 0);                     // Tank fast leer (gelb)
-      else f = CRGB(0, 180, 40);                                            // alles gut
-      f.nscale8(beatsin8(takt, 60, 200));
+      sim::RingLook look = sim::ringLook(modus, cal.ringIdlePulse);
+      CRGB f(look.r, look.g, look.b);
+      f.nscale8(look.bpm > 0 ? beatsin8(look.bpm, 60, 200) : sim::RING_STILL_SCALE);   // bpm 0: ruhig (Admin-Schalter)
       fill_solid(led, RING, f);
     }
     fill_solid(stab, STAEBE, CRGB(200, 120, 50));   // warmes Licht
@@ -532,6 +554,7 @@ void hwBegin() {
   lichtPlan.toMin = logic::clampInt(speicher.getUShort("lit", DEFAULT_LIGHT_TO_MIN), 0, 1439);
 
   ladeKalibrierung();   // nach den Einstellungen (Gießschwelle = settings.moisture.value)
+  notice.seed(esp_random());   // v1.3: seq nach dem Neustart zufällig (Handys vergleichen auf Ungleichheit)
   FastLED.setMaxPowerInVoltsAndMilliamps(5, cal.ledMaxMa);
   setzeFeuchteAusRoh(messeFeuchteEinmalBlockierend());
   verlaufUpdate();   // erster Verlaufspunkt direkt nach dem Start

@@ -1,4 +1,4 @@
-// QA-Admin gegen den Mock (Vertrag v1.2, docs/api.md). Ohne Gerät. Aufruf: bash scripts/dev.sh --port 5197 --strictPort & node scripts/qa-admin.mjs http://localhost:5197
+// QA-Admin gegen den Mock (Vertrag v1.3, docs/api.md). Ohne Gerät. Aufruf: bash scripts/dev.sh --port 5197 --strictPort & node scripts/qa-admin.mjs http://localhost:5197
 // Achtung: löst absichtlich die PIN-Sperre (30 s) aus und setzt den Mock zurück (reset all).
 const base = process.argv[2] ?? 'http://localhost:5197'
 let pass = 0
@@ -120,6 +120,53 @@ s = (await call('/api/state')).data
 check('Gießschwelle = settings.moisture.value', s.settings.moisture.value === 44)
 r = await call('/api/admin/reset', { method: 'POST', token: t, body: { scope: 'all' } })
 check('Reset all -> Werkseinstellung', r.status === 200 && r.data.config.ledMaxMa === 500 && r.data.config.mlPerSecond === 10 && !r.data.sim.active, JSON.stringify(r.data.config))
+
+// --- v1.3: Anzeige-Schalter, App offline für alle Handys, Ring ---
+r = await call('/api/admin/state', { token: t })
+s = (await call('/api/state')).data
+check('v1.3 Standard: ringIdlePulse und demoHint an, sim.hint true', r.data.config.ringIdlePulse === true && r.data.config.demoHint === true && s.sim.hint === true, JSON.stringify(r.data.config))
+r = await call('/api/admin/config', { method: 'POST', token: t, body: { ringIdlePulse: false } })
+check('ringIdlePulse aus', r.status === 200 && r.data.config.ringIdlePulse === false && r.data.config.demoHint === true)
+r = await call('/api/admin/config', { method: 'POST', token: t, body: { demoHint: 0, ringIdlePulse: true } })
+check('Schalter als Zahl -> 400, nichts übernommen', r.status === 400 && (await call('/api/admin/state', { token: t })).data.config.ringIdlePulse === false)
+r = await call('/api/admin/config', { method: 'POST', token: t, body: { demoHint: false } })
+s = (await call('/api/state')).data
+check('demoHint aus -> sim.hint false für alle Handys', r.status === 200 && s.sim.hint === false)
+r = await call('/api/admin/reset', { method: 'POST', token: t, body: { scope: 'config' } })
+check('Reset config -> Schalter wieder an', r.data.config.ringIdlePulse === true && r.data.config.demoHint === true)
+r = await call('/api/admin/sim', { method: 'POST', token: t, body: { appOffline: true } })
+s = (await call('/api/state')).data
+check('appOffline -> sim.fields, active, Automatik gesperrt', s.sim.active && s.sim.fields.includes('appOffline') && r.data.sim.appOffline === true && r.data.autoWaterBlocked === true, JSON.stringify(s.sim))
+r = await call('/api/admin/sim', { method: 'POST', token: t, body: { appOffline: 'ja' } })
+check('appOffline falscher Typ -> 400', r.status === 400)
+r = await call('/api/admin/reset', { method: 'POST', token: t, body: { scope: 'sim' } })
+check('„Alles echt“ räumt appOffline ab', r.data.sim.appOffline === false && !r.data.sim.active)
+
+// Ring: jedes Preset nach jedem anderen -> Ring zeigt die Ereignisfarbe (unabhängig von der Reihenfolge)
+await sleep(5200)   // Füllstandsanzeige vom Gieß-Test oben abwarten
+const RING = { tank_warning: 'low', tank_empty: 'empty', thirsty: 'dry', critical: 'critical', stable: 'ok', sensor_offline: 'sensor' }
+const wrong = []
+for (const a of Object.keys(RING)) {
+  for (const b of Object.keys(RING)) {
+    await call('/api/admin/reset', { method: 'POST', token: t, body: { scope: 'sim' } })
+    await call('/api/admin/event', { method: 'POST', token: t, body: { name: a } })
+    r = await call('/api/admin/event', { method: 'POST', token: t, body: { name: b } })
+    if (r.data.ring !== RING[b]) wrong.push(`${a}→${b}: ${r.data.ring}`)
+  }
+}
+check('Ring nach 36 Preset-Paaren immer in der Ereignisfarbe', wrong.length === 0, wrong.join(', '))
+await call('/api/admin/event', { method: 'POST', token: t, body: { name: 'tank_empty' } })
+r = await call('/api/admin/event', { method: 'POST', token: t, body: { name: 'notify_test' } })
+check('notify_test -> flash', r.data.ring === 'flash')
+await sleep(1700)
+r = await call('/api/admin/state', { token: t })
+check('nach dem Blitz wieder wie vorher (empty)', r.data.ring === 'empty', r.data.ring)
+r = await call('/api/admin/event', { method: 'POST', token: t, body: { name: 'watered' } })
+check('watered nach tank_empty -> erst Füllstand', r.data.ring === 'level' && r.data.sim.tankMl === 300, JSON.stringify({ ring: r.data.ring, tank: r.data.sim.tankMl }))
+await sleep(5200)
+r = await call('/api/admin/state', { token: t })
+check('… danach grün statt rot', r.data.ring === 'ok', r.data.ring)
+await call('/api/admin/reset', { method: 'POST', token: t, body: { scope: 'all' } })
 
 // --- Tokens ---
 let t2 = await login('0000')

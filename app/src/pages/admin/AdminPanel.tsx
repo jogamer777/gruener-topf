@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Clock, Droplets, LogOut, RotateCcw, Sun, Sparkles, Undo2 } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router'
 import { sendTime } from '../../api/client'
-import { ADMIN_SIM_LIMITS, type AdminEventName, type SimField } from '../../api/types'
+import { ADMIN_SIM_LIMITS, type AdminEventName, type RingMode, type SimField } from '../../api/types'
 import type { AdminResult } from '../../api/useAdmin'
 import { useAdmin } from '../../api/useAdmin'
 import AdminButton from '../../components/admin/AdminButton'
@@ -13,8 +13,6 @@ import SimFactor from '../../components/admin/SimFactor'
 import AppShell from '../../components/layout/AppShell'
 import SettingRow from '../../components/regulation/SettingRow'
 import { useDeviceState } from '../../hooks/useDeviceState'
-import { setDemoChipHidden, useDemoChipHidden } from '../../lib/demoChip'
-import { setDemoOffline, useDemoOffline } from '../../lib/demoOffline'
 import { LABELS } from '../../lib/labels'
 import { resetOnboarding } from '../../lib/onboarding'
 
@@ -38,6 +36,21 @@ const FIELD_NAMES: Record<SimField, string> = {
   health: LABELS.health.title,
   sensorOffline: 'Sensor offline',
   localMinutes: 'Uhrzeit',
+  appOffline: 'App offline',
+}
+
+/** (v1.3) Was der LED-Ring zeigt: Farbe des Punkts und Text (Vertrag `ring` im Admin-State). */
+const RING_TEXT: Record<RingMode, { color: string; text: string }> = {
+  test: { color: 'conic-gradient(red, lime, blue, orange, red)', text: 'LED-Test (Farbdurchlauf)' },
+  pump: { color: '#0078FF', text: 'Blaues Lauflicht, Pumpe läuft' },
+  flash: { color: '#C8C8C8', text: 'Weißer Blitz (Mitteilung)' },
+  level: { color: '#003CFF', text: 'Füllstand in Blau (5 s)' },
+  empty: { color: '#FF0000', text: 'Rot, schnell pulsierend: Tank leer' },
+  sensor: { color: '#A000FF', text: 'Violett pulsierend: Sensor offline' },
+  critical: { color: '#FF6E00', text: 'Orange, schnell pulsierend: kritisch' },
+  dry: { color: '#FF6E00', text: 'Orange pulsierend: Erde trocken' },
+  low: { color: '#FFBE00', text: 'Gelb pulsierend: Tank fast leer' },
+  ok: { color: '#00B428', text: 'Grün: alles gut' },
 }
 
 const TOAST_MS = 2600
@@ -65,8 +78,6 @@ function errorText(result: AdminResult): string | null {
 export default function AdminPanel() {
   const adm = useAdmin()
   const { state, refresh } = useDeviceState()
-  const demoOffline = useDemoOffline() !== null
-  const chipHidden = useDemoChipHidden()
   const navigate = useNavigate()
   const [toast, setToast] = useState<{ text: string; error: boolean; id: number } | null>(null)
   // War die Seite beim Öffnen angemeldet? Nur dann heißt ein fehlendes Token „abgelaufen“ (401, Logout anderswo).
@@ -103,6 +114,11 @@ export default function AdminPanel() {
 
   const capacity = state?.tankCapacityMl ?? 400
   const simulated = admin?.sim.fields ?? []
+  // v1.3: diese Schalter liegen am Topf und gelten für ALLE verbundenen Handys
+  const appOffline = admin?.sim.appOffline ?? false
+  const hintHidden = admin?.config.demoHint === false
+  const ringPulse = admin?.config.ringIdlePulse !== false
+  const ring = admin?.ring ? RING_TEXT[admin.ring] : null
   const expiresMin = admin ? Math.max(1, Math.ceil(admin.expiresInS / 60)) : null
 
   return (
@@ -114,29 +130,23 @@ export default function AdminPanel() {
       <div className="mt-[17px] flex flex-col gap-[13px] px-[17px]">
         {/* Status */}
         <AdminSection
-          title={simulated.length > 0 || demoOffline ? LABELS.demoMode : 'Alle Werte echt'}
+          title={simulated.length > 0 ? LABELS.demoMode : 'Alle Werte echt'}
           hint={
             simulated.length > 0 ? (
               <>
-                Simuliert: {simulated.map((f) => FIELD_NAMES[f]).join(', ')}
-                {demoOffline && ', App offline'}.<br />
+                Simuliert: {simulated.map((f) => FIELD_NAMES[f]).join(', ')}.<br />
                 <strong>Automatisches Gießen ist gesperrt</strong>, solange simuliert wird.
               </>
-            ) : demoOffline ? (
-              'Die App zeigt den Topf als offline.'
             ) : (
-              'Die App zeigt die echten Werte des Topfs.'
+              'Alle Handys zeigen die echten Werte des Topfs.'
             )
           }
         >
           <div className="grid grid-cols-2 gap-[10px]">
             <AdminButton
               icon={<Undo2 size={18} strokeWidth={2.2} />}
-              disabled={!ready || (simulated.length === 0 && !demoOffline)}
-              onClick={() => {
-                setDemoOffline(false)
-                void act('Alles wieder echt', () => adm.reset('sim'))
-              }}
+              disabled={!ready || simulated.length === 0}
+              onClick={() => void act('Alles wieder echt', () => adm.reset('sim'))}
             >
               Alles echt
             </AdminButton>
@@ -154,18 +164,21 @@ export default function AdminPanel() {
             <SettingRow
               size="md"
               title="Demo-Hinweis ausblenden"
-              subtitle={`Chip „${LABELS.demoMode}“ auf allen Seiten verbergen. Simulierte Werte wirken dann echt. Nur dieses Handy`}
-              checked={chipHidden}
-              onChange={(on) => {
-                setDemoChipHidden(on)
-                show(on ? 'Demo-Hinweis ausgeblendet' : 'Demo-Hinweis wird wieder gezeigt')
-              }}
+              subtitle={`Chip „${LABELS.demoMode}“ auf allen Seiten und allen Handys verbergen. Simulierte Werte wirken dann echt`}
+              checked={hintHidden}
+              disabled={!ready}
+              onChange={(on) =>
+                void act(on ? 'Demo-Hinweis ausgeblendet' : 'Demo-Hinweis wird wieder gezeigt', () => adm.config({ demoHint: !on }))
+              }
             />
           </div>
         </AdminSection>
 
         {/* Ereignisse */}
-        <AdminSection title="Ereignisse" hint="Setzt die passenden Werte und schickt eine Mitteilung. Die Pumpe läuft dabei nie.">
+        <AdminSection
+          title="Ereignisse"
+          hint="Setzt die passenden Werte und schickt eine Mitteilung an alle Handys. Die Pumpe läuft dabei nie. Mit zweitem Handy höchstens etwa alle 3 s auslösen, sonst kommt dort nur das letzte an."
+        >
           <div className="grid grid-cols-2 gap-[10px]">
             {EVENTS.map((ev) => (
               <AdminButton
@@ -183,12 +196,12 @@ export default function AdminPanel() {
             <SettingRow
               size="md"
               title="App offline zeigen"
-              subtitle="Nur in dieser App: Offline-Banner ohne Strom zu ziehen"
-              checked={demoOffline}
-              onChange={(on) => {
-                setDemoOffline(on)
-                show(on ? 'App zeigt „Topf offline“' : 'App wieder online')
-              }}
+              subtitle="Alle Handys zeigen „Topf offline“, ohne Strom zu ziehen. Admin-Panel bleibt bedienbar"
+              checked={appOffline}
+              disabled={!ready}
+              onChange={(on) =>
+                void act(on ? 'Alle Handys zeigen „Topf offline“' : 'Wieder online', () => adm.sim({ appOffline: on ? true : null }))
+              }
             />
           </div>
         </AdminSection>
@@ -266,6 +279,27 @@ export default function AdminPanel() {
 
         {/* Geräteaktionen */}
         <AdminSection title="Topf" hint="Gießen und Lichtplan laufen über die normalen Seiten, mit allen Grenzen (10 s, Pause, Budget).">
+          {ring && (
+            <p className="m-0 mb-3 flex items-center gap-[10px] text-[15px] font-medium text-ink" role="status">
+              <span aria-hidden="true" className="size-4 shrink-0 rounded-full" style={{ background: ring.color }} />
+              <span>
+                <span className="font-bold">Ring am Topf:</span> {ring.text}
+                {admin?.ring === 'ok' && (ringPulse ? ', pulsiert langsam' : ', leuchtet ruhig')}
+              </span>
+            </p>
+          )}
+          <div className="mb-[14px]">
+            <SettingRow
+              size="md"
+              title="Ring pulsiert bei „alles gut“"
+              subtitle="Aus: Ring leuchtet ruhig grün. Warnfarben pulsieren immer. Bleibt nach Neustart"
+              checked={ringPulse}
+              disabled={!ready}
+              onChange={(on) =>
+                void act(on ? 'Ring pulsiert wieder' : 'Ring leuchtet ruhig', () => adm.config({ ringIdlePulse: on }))
+              }
+            />
+          </div>
           <div className="grid grid-cols-2 gap-[10px]">
             <AdminButton
               icon={<Droplets size={18} strokeWidth={2.2} />}
@@ -322,14 +356,17 @@ export default function AdminPanel() {
         </AdminSection>
 
         {/* Vorführung */}
-        <AdminSection title="Vorführung" hint="Startet die App wie beim ersten Öffnen (Einrichtung) und schaltet „App offline zeigen“ aus. Der Topf behält seine Werte.">
+        <AdminSection
+          title="Vorführung"
+          hint="Startet DIESES Handy wie beim ersten Öffnen (Einrichtung) und schaltet „App offline zeigen“ aus. Auf dem Vorführ-Handy: Einstellungen (Demo) → „Einrichtung von vorne“. Der Topf behält seine Werte."
+        >
           <ConfirmButton
             className="w-full"
             icon={<RotateCcw size={18} strokeWidth={2.2} />}
             confirmLabel="Wirklich neu starten?"
-            onConfirm={() => {
+            onConfirm={async () => {
               // „App offline zeigen“ würde das Onboarding sonst in „Topf nicht gefunden“ enden lassen
-              setDemoOffline(false)
+              if (appOffline) await adm.sim({ appOffline: null })
               resetOnboarding()
               navigate('/', { replace: true })
             }}

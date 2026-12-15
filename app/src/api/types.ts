@@ -26,13 +26,15 @@ export interface LightPlan {
 /** Teilmenge für POST /api/light. */
 export type LightPatch = Partial<Pick<LightPlan, 'enabled' | 'fromMin' | 'toMin'>>
 
-/** Faktoren, die der Admin-Modus simulieren kann (v1.2). */
-export type SimField = 'moisturePct' | 'tankMl' | 'tempC' | 'health' | 'sensorOffline' | 'localMinutes'
+/** Faktoren, die der Admin-Modus simulieren kann (v1.2; `appOffline` ab v1.3). */
+export type SimField = 'moisturePct' | 'tankMl' | 'tempC' | 'health' | 'sensorOffline' | 'localMinutes' | 'appOffline'
 
 /** `sim` in GET /api/state (v1.2): ist mindestens ein Faktor simuliert? */
 export interface SimInfo {
   active: boolean
   fields: SimField[]
+  /** (v1.3) Admin-Schalter „Demo-Hinweis“ für alle Handys; fehlt das Feld (ältere Firmware), gilt `true`. */
+  hint?: boolean
 }
 
 /** Namen der Ereignis-Presets (POST /api/admin/event); zugleich `kind` einer Mitteilung. */
@@ -132,6 +134,8 @@ export interface AdminSimPatch {
   health?: number | null
   sensorOffline?: boolean | null
   localMinutes?: number | null
+  /** (v1.3) alle Apps zeigen den Topf als offline */
+  appOffline?: boolean | null
 }
 
 /** Teilmenge für POST /api/admin/config (Kalibrierung, in Preferences gespeichert). */
@@ -143,7 +147,18 @@ export interface AdminConfig {
   waterThresholdPct: number
 }
 
-export type AdminConfigPatch = Partial<AdminConfig>
+/** (v1.3) Anzeige-Schalter am Topf (in Preferences, `reset config` stellt sie auf `true`). */
+export interface AdminDisplay {
+  /** Ring pulsiert bei „alles gut“; `false` = ruhig grün. */
+  ringIdlePulse: boolean
+  /** Apps zeigen „Demo-Modus aktiv“ (gilt für alle Handys). */
+  demoHint: boolean
+}
+
+export type AdminConfigPatch = Partial<AdminConfig & AdminDisplay>
+
+/** (v1.3) Was der LED-Ring gerade zeigt, Reihenfolge = Vorrang (docs/api.md). */
+export type RingMode = 'test' | 'pump' | 'flash' | 'level' | 'empty' | 'sensor' | 'critical' | 'dry' | 'low' | 'ok'
 
 /** GET /api/admin/state und Antwort aller Admin-POSTs (außer login/logout/led-test). */
 export interface AdminState {
@@ -168,10 +183,15 @@ export interface AdminState {
     health: number | null
     sensorOffline: boolean
     localMinutes: number | null
+    /** (v1.3) */
+    appOffline?: boolean
   }
-  config: AdminConfig
+  /** Kalibrierung; die Anzeige-Schalter fehlen bei Firmware vor v1.3. */
+  config: AdminConfig & Partial<AdminDisplay>
   /** Automatisches Gießen ist gesperrt, solange `sim.active`. */
   autoWaterBlocked: boolean
+  /** (v1.3) Anzeige des LED-Rings; fehlt bei älterer Firmware. */
+  ring?: RingMode
 }
 
 export type AdminResetScope = 'sim' | 'config' | 'all'

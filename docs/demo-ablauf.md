@@ -112,7 +112,7 @@ Empfohlene Reihenfolge:
 | 2 | **Pflanze kritisch** | Banner „Pflanze kritisch“, Healthbar 20 %, Ring orange, schneller pulsierend |
 | 3 | **Alles stabil** | Banner „Pflanze wieder stabil“, Healthbar 90 %, Tank 75 %, Ring grün |
 | 4 | **Sensor offline** | Banner „Bodensensor offline“, Bodenfeuchte ohne Messwert, Ring violett pulsierend |
-| 5 | Schalter **App offline zeigen** | Mitteilung „Topf offline“, Kacheln gedimmt, ohne dem Topf den Strom zu nehmen. Wirkt nur auf diesem Handy. Danach wieder ausschalten |
+| 5 | Schalter **App offline zeigen** | Mitteilung „Topf offline“, Kacheln gedimmt, ohne dem Topf den Strom zu nehmen. Wirkt auf **allen** Handys im Hotspot (das Admin-Panel bleibt bedienbar). Danach wieder ausschalten |
 
 **Zwischen zwei Ereignissen etwa 10 s warten.** Das Banner steht 5 s, die App fragt den Topf alle 2 s ab, und der Topf meldet immer nur das jüngste Ereignis. Wer zwei Knöpfe schnell hintereinander tippt, sieht die Werte beider Ereignisse, aber unter Umständen nur ein Banner.
 
@@ -124,20 +124,34 @@ Gut zu wissen:
 - Ein zweites Handy im Topf-WLAN (z. B. beim Publikum) zeigt dieselben Banner. Das wirkt gut, belegt aber einen der höchstens 4 Plätze im Hotspot.
 - Tank-Banner erscheinen nur, wenn auf der Seite „Füllstand Wassertank“ die Mitteilungen eingeschaltet sind (Standard: an).
 - Solange etwas simuliert wird, steht überall unter der Live-Aktivität der Chip **„Demo-Modus aktiv“**. Tippen darauf öffnet das Panel. Auch nach „Alles stabil“ bleibt der Chip an, das ist richtig: Die Werte sind weiter simuliert.
-- Soll das Publikum den Chip nicht sehen: in der Statuskarte des Panels **„Demo-Hinweis ausblenden“** einschalten. Das gilt nur für dieses Handy und bleibt gespeichert. Zurück ins Panel dann über Regulation → Zahnrad → „Admin-Modus“. Nach der Vorführung wieder ausschalten.
+- Soll das Publikum den Chip nicht sehen: in der Statuskarte des Panels **„Demo-Hinweis ausblenden“** einschalten. Das gilt für **alle** Handys und bleibt am Topf gespeichert (auch nach Neustart). Zurück ins Panel dann über Regulation → Zahnrad → „Admin-Modus“. Nach der Vorführung wieder ausschalten.
+- Karte „Topf“ zeigt **„Ring am Topf: …“**: was der LED-Ring gerade anzeigt. So sieht man auch ohne Blick auf den Topf, ob ein Ereignis angekommen ist. Der Schalter **„Ring pulsiert bei ‚alles gut‘“** macht das grüne Atmen ruhig (Warnfarben pulsieren weiter).
 - Im Demo-Modus **gießt die Automatik nicht** (Sicherheitsregel). Manuelles Gießen bleibt mit allen Grenzen möglich.
 - Unter „Werte simulieren“ lässt sich jeder Faktor einzeln einstellen (Schalter an, dann Regler): Bodenfeuchte, Wassertank, Healthbar, Gerätetemperatur, Uhrzeit des Topfs, Sensor offline.
 - Karte „Topf“: „LED-Test“ (5 s Farbdurchlauf) ist ein guter Effekt am Gerät. Er startet nicht, solange die Pumpe läuft.
+
+### Mit mehreren Handys (ein Admin-Handy, ein oder mehrere Vorführ-Handys)
+
+Getestet mit drei Browsern gleichzeitig gegen den Mock (ein Admin, zwei Vorführ-Handys). Alle Handys fragen den Topf alle 2 s ab, der Topf ist die einzige Wahrheit:
+
+- **Ereignisse, Werte, „App offline zeigen“, „Demo-Hinweis ausblenden“** kommen auf jedem Vorführ-Handy nach etwa 1–2 s an, jede Mitteilung genau einmal je Handy.
+- **Ereignisse höchstens etwa alle 3 s auslösen.** Der Topf hält nur das jüngste Ereignis bereit; zwei Ereignisse innerhalb einer Abfrage (2 s) kommen auf den anderen Handys als **eines** an (das letzte). Werte und Ring stimmen trotzdem.
+- **Gleichzeitig „Jetzt gießen“ auf zwei Handys:** Es läuft genau **eine** Portion, beide zeigen „Pumpe läuft“ (die Pumpe wird nie verlängert).
+- **Gleichzeitig denselben Regler verstellen:** Der zuletzt gesendete Wert gilt; nach spätestens etwa 2 s zeigen alle Handys denselben Wert.
+- **Pro Handy** bleiben: Mitteilungsliste und Glocken-Punkt, der Schalter „Benachrichtigung erhalten“ auf der Tank-Seite (ist er auf einem Vorführ-Handy aus, kommen dort keine Tank-Banner), Onboarding.
+- **Gesperrter Bildschirm / App im Hintergrund:** Der Browser fragt dann nicht ab. Ein Ereignis, das länger als 20 s zurückliegt, erscheint danach nicht mehr als Banner; die Werte stimmen nach dem Aufwecken sofort wieder. Vorführ-Handys deshalb wach halten.
+- **Admin-Anmeldung:** höchstens 2 gleichzeitig. Meldet sich ein drittes Handy an, fliegt das älteste raus (es landet wieder bei der PIN). Nur ein Handy als Admin benutzen.
+- Höchstens 4 Handys gleichzeitig im Hotspot (Firmware-Grenze).
 
 ## 4. Aufräumen danach
 
 Reihenfolge einhalten:
 
-1. **„Alles echt“** im Panel tippen. Das schaltet auch „App offline zeigen“ aus. „Demo-Hinweis ausblenden“ von Hand wieder ausschalten. Statuskarte zeigt „Alle Werte echt“.
+1. **„Alles echt“** im Panel tippen. Das schaltet auch „App offline zeigen“ aus. „Demo-Hinweis ausblenden“ von Hand wieder ausschalten (er bleibt sonst am Topf gespeichert). Statuskarte zeigt „Alle Werte echt“.
    Dabei kann noch ein Banner wie „Wassertank aufgefüllt“ oder „Pflanze wieder stabil“ erscheinen: Die App wertet den Sprung vom simulierten zum echten Wert wie einen echten Zustandswechsel aus. Das ist harmlos.
 2. **„Abmelden“** tippen.
    Achtung: „Abmelden“ allein setzt die Simulation **nicht** zurück. Dann bleibt der Chip „Demo-Modus aktiv“ auf allen Handys an und die Automatik gießt nicht.
-3. Für die nächste Vorführung: Abschnitt 2 erneut durchgehen. Dort wird mit „Einrichtung neu starten“ auch das Onboarding zurückgesetzt (nur auf diesem Handy).
+3. Für die nächste Vorführung: Abschnitt 2 erneut durchgehen. Dort wird mit „Einrichtung neu starten“ auch das Onboarding zurückgesetzt (nur auf diesem Handy; Vorführ-Handys über Regulation → Zahnrad → „Einrichtung von vorne“).
    Hinweis: „Einrichtung neu starten“ springt sofort ins Onboarding und verlässt das Panel. Deshalb vorher „Alles echt“ tippen.
 4. Tank nachfüllen und als voll melden („Tank voll“ oder Taster 2 s).
 5. Topf ausschalten, wenn er nicht mehr gebraucht wird. Ein Neustart löscht ohnehin Simulation, Anmeldungen und PIN-Sperre (die Kalibrierung bleibt).

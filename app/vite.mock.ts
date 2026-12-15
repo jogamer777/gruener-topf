@@ -25,7 +25,7 @@ const HISTORY_INTERVAL_MS = 300_000
 const HISTORY_MAX = 48
 const WATERINGS_MAX = 8
 const MAX_BODY_BYTES = 512
-const FW = '0.3.0-mock'
+const FW = '0.4.0-mock'
 
 // ---------- Admin-Modus (v1.2, docs/api.md) ----------
 // ACHTUNG: Test-PIN NUR für den Mock. Die echte PIN steht lokal in firmware/topf/config.local.h (gitignored).
@@ -50,8 +50,8 @@ const EVENTS = [
 ] as const
 type EventName = (typeof EVENTS)[number]
 
-type SimField = 'moisturePct' | 'tankMl' | 'tempC' | 'health' | 'sensorOffline' | 'localMinutes'
-const SIM_FIELDS: SimField[] = ['moisturePct', 'tankMl', 'tempC', 'health', 'sensorOffline', 'localMinutes']
+type SimField = 'moisturePct' | 'tankMl' | 'tempC' | 'health' | 'sensorOffline' | 'localMinutes' | 'appOffline'
+const SIM_FIELDS: SimField[] = ['moisturePct', 'tankMl', 'tempC', 'health', 'sensorOffline', 'localMinutes', 'appOffline']
 interface Sim {
   moisturePct: number | null
   tankMl: number | null
@@ -59,6 +59,8 @@ interface Sim {
   health: number | null
   sensorOffline: boolean
   localMinutes: number | null
+  /** v1.3: alle Apps zeigen den Topf als offline (nur Anzeige) */
+  appOffline: boolean
 }
 const emptySim = (): Sim => ({
   moisturePct: null,
@@ -67,6 +69,7 @@ const emptySim = (): Sim => ({
   health: null,
   sensorOffline: false,
   localMinutes: null,
+  appOffline: false,
 })
 
 interface Config {
@@ -90,6 +93,15 @@ const CONFIG_LIMITS: Record<keyof Config, { min: number; max: number }> = {
   ledMaxMa: { min: 50, max: 500 },
   waterThresholdPct: { min: 0, max: 100 },
 }
+/** v1.3: Anzeige-Schalter (am Gerät in Preferences, `reset config` stellt sie zurück) */
+const DEFAULT_DISPLAY = { ringIdlePulse: true, demoHint: true }
+type DisplayKey = keyof typeof DEFAULT_DISPLAY
+
+/** v1.3: Ring-Anzeige wie sim::ringMode in firmware/topf/sim.h (Reihenfolge = Vorrang) */
+type RingMode = 'test' | 'pump' | 'flash' | 'level' | 'empty' | 'sensor' | 'critical' | 'dry' | 'low' | 'ok'
+const FLASH_MS = 1500
+const LEVEL_MS = 5000
+
 const DEFAULT_SETTINGS = {
   rimlight: { value: 100, auto: true },
   moisture: { value: 35, auto: true },
@@ -129,7 +141,11 @@ class MockTopf {
     mlPerSecond: DEFAULT_CONFIG.mlPerSecond,
     ledMaxMa: DEFAULT_CONFIG.ledMaxMa,
   }
-  private noticeSeq = 0
+  private display = { ...DEFAULT_DISPLAY }
+  // v1.3: nach dem Start zufällig (wie die Firmware), damit Handys mit gemerktem seq nichts verschlucken
+  private noticeSeq = Math.floor(Math.random() * 1_000_000)
+  private flashUntil = 0
+  private levelUntil = 0
   private noticeKind: EventName | null = null
   private noticeUntil = 0
   private ledTestUntil = 0
@@ -183,6 +199,7 @@ class MockTopf {
     if (this.waterings.length > WATERINGS_MAX) this.waterings.shift()
     this.pumpStartedAt = 0
     this.pauseUntil = endAt + MIN_PAUSE_MS
+    this.levelUntil = Math.max(this.levelUntil, endAt + LEVEL_MS)   // danach 5 s Füllstand
   }
 
   private get lockS() {
@@ -288,7 +305,7 @@ class MockTopf {
   }
 
   private get simFields(): SimField[] {
-    return SIM_FIELDS.filter((f) => (f === 'sensorOffline' ? this.sim.sensorOffline : this.sim[f] !== null))
+    return SIM_FIELDS.filter((f) => (f === 'sensorOffline' || f === 'appOffline' ? this.sim[f] : this.sim[f] !== null))
   }
 
   private get simActive() {
@@ -332,7 +349,7 @@ class MockTopf {
       light: { ...this.light, on: this.lightOn },
       settings: structuredClone(this.settings),
       moistureValid: !this.sim.sensorOffline,
-      sim: { active: this.simActive, fields: this.simFields },
+      sim: { active: this.simActive, fields: this.simFields, hint: this.display.demoHint },
       notice,
     }
   }
@@ -356,9 +373,25 @@ class MockTopf {
         localMinutes: r.localMinutes,
       },
       sim: { active: this.simActive, fields: this.simFields, ...this.sim },
-      config: { ...this.cfg, waterThresholdPct: this.settings.moisture.value },
+      config: { ...this.cfg, waterThresholdPct: this.settings.moisture.value, ...this.display },
       autoWaterBlocked: this.simActive,
+      ring: this.ringMode(),
     }
+  }
+
+  /** Was der LED-Ring zeigen würde (wie sim::ringMode der Firmware). */
+  private ringMode(): RingMode {
+    const now = Date.now()
+    if (now < this.ledTestUntil && !this.pumpOn) return 'test'
+    if (this.pumpOn) return 'pump'
+    if (now < this.flashUntil) return 'flash'
+    if (now < this.levelUntil) return 'level'
+    const st = this.state()
+    if (st.tankMl < PORTION_ML) return 'empty'
+    if (!st.moistureValid) return 'sensor'
+    if (st.moisturePct < this.settings.moisture.value) return st.health < 40 ? 'critical' : 'dry'
+    if (st.tankPct < 30) return 'low'
+    return 'ok'
   }
 
   /** Simulation setzen. Alles oder nichts; Fehlermeldung oder null. */
@@ -390,6 +423,12 @@ class MockTopf {
       }
       next.sensorOffline = body.sensorOffline === true
     }
+    if (body.appOffline !== undefined) {
+      if (body.appOffline !== null && typeof body.appOffline !== 'boolean') {
+        return '„appOffline“ muss true, false oder null sein'
+      }
+      next.appOffline = body.appOffline === true
+    }
     this.sim = next
     return null
   }
@@ -403,9 +442,15 @@ class MockTopf {
     const T = this.settings.moisture.value
     const C = TANK_CAPACITY_ML
     const s = this.sim
+    // v1.3 wie sim::applyPreset: wirksame Werte VOR dem Preset; höherrangige Ring-Zustände werden abgeräumt
+    const effTank = this.effTankMl
+    const effMoisture = s.moisturePct ?? this.real().moisturePct
+    const stableMoisture = Math.min(100, Math.max(65, T + 20))
     switch (name as EventName) {
       case 'tank_warning':
         s.tankMl = 0.25 * C
+        s.sensorOffline = false
+        if (effMoisture < T) s.moisturePct = stableMoisture
         break
       case 'tank_empty':
         s.tankMl = 0
@@ -421,7 +466,7 @@ class MockTopf {
         s.sensorOffline = false
         break
       case 'stable':
-        s.moisturePct = Math.min(100, Math.max(65, T + 20))
+        s.moisturePct = stableMoisture
         s.tankMl = 0.75 * C
         s.health = 90
         s.sensorOffline = false
@@ -437,15 +482,27 @@ class MockTopf {
         s.sensorOffline = true
         break
     }
+    const plantPreset = name === 'thirsty' || name === 'critical' || name === 'watered' || name === 'sensor_offline'
+    if (plantPreset && effTank < PORTION_ML) s.tankMl = 0.75 * C   // sonst bliebe der Ring rot
+    const now = Date.now()
+    if (name === 'watered') this.levelUntil = now + LEVEL_MS
+    if (name === 'notify_test') this.flashUntil = now + FLASH_MS
     this.noticeSeq += 1
     this.noticeKind = name as EventName
-    this.noticeUntil = Date.now() + NOTICE_TTL_MS
+    this.noticeUntil = now + NOTICE_TTL_MS
     return null
   }
 
   /** Kalibrierung setzen (klemmt, alles oder nichts). Fehlermeldung oder null. */
   applyConfig(body: unknown): string | null {
     if (!isObject(body)) return 'Body muss ein JSON-Objekt sein'
+    const nextDisplay = { ...this.display }
+    for (const key of Object.keys(DEFAULT_DISPLAY) as DisplayKey[]) {
+      const v = body[key]
+      if (v === undefined) continue
+      if (typeof v !== 'boolean') return `„${key}“ muss true oder false sein`
+      nextDisplay[key] = v
+    }
     const next = { ...this.cfg, waterThresholdPct: this.settings.moisture.value }
     for (const key of Object.keys(CONFIG_LIMITS) as (keyof Config)[]) {
       const v = body[key]
@@ -460,6 +517,7 @@ class MockTopf {
     }
     const { waterThresholdPct, ...cal } = next
     this.cfg = cal
+    this.display = nextDisplay
     this.settings.moisture.value = waterThresholdPct
     return null
   }
@@ -483,6 +541,7 @@ class MockTopf {
       }
       this.settings = structuredClone(DEFAULT_SETTINGS)
       this.light = { ...DEFAULT_LIGHT }
+      this.display = { ...DEFAULT_DISPLAY }
     }
     return null
   }
@@ -492,6 +551,7 @@ class MockTopf {
     this.step()
     this.tankMl = TANK_CAPACITY_ML
     if (this.sim.tankMl !== null) this.sim.tankMl = TANK_CAPACITY_ML
+    this.levelUntil = Date.now() + LEVEL_MS
   }
 
   /** LED-Test starten; 409, solange die Pumpe läuft. */
@@ -568,6 +628,7 @@ class MockTopf {
   refill() {
     this.step()
     this.tankMl = TANK_CAPACITY_ML
+    this.levelUntil = Date.now() + LEVEL_MS
   }
 }
 

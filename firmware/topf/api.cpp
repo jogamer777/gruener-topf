@@ -116,8 +116,8 @@ static String settingJson(const Setting &s) {
 
 // ["moisturePct","tankMl",…] der simulierten Faktoren
 static String simFieldsJson() {
-  const char *namen[6];
-  int n = hwSim().fieldNames(namen, 6);
+  const char *namen[8];   // v1.3: sieben mögliche Felder
+  int n = hwSim().fieldNames(namen, 8);
   String j = "[";
   for (int i = 0; i < n; i++) { if (i) j += ","; j += String("\"") + namen[i] + "\""; }
   return j + "]";
@@ -164,7 +164,8 @@ static String stateJson() {
   j += ",\"temperature\":" + settingJson(st.temperature) + "}";
   // v1.2: Sensor gültig, Simulation, Mitteilung
   j += String(",\"moistureValid\":") + (hwMoistureValid() ? "true" : "false");
-  j += ",\"sim\":{\"active\":" + String(hwSim().active() ? "true" : "false") + ",\"fields\":" + simFieldsJson() + "}";
+  j += ",\"sim\":{\"active\":" + String(hwSim().active() ? "true" : "false") + ",\"fields\":" + simFieldsJson() +
+       ",\"hint\":" + (hwGetCalibration().demoHint ? "true" : "false") + "}";   // v1.3: Admin-Schalter, gilt für alle Handys
   uint32_t seq;
   sim::Preset kind;
   if (hwNotice(&seq, &kind)) j += ",\"notice\":{\"seq\":" + String(seq) + ",\"kind\":\"" + sim::presetName(kind) + "\"}";
@@ -343,11 +344,14 @@ static String adminStateJson(uint32_t expiresInS) {
   j += ",\"tempC\":" + (sm.hasTemp ? String(sm.tempC, 1) : String("null"));
   j += ",\"health\":" + (sm.hasHealth ? String(sm.health) : String("null"));
   j += String(",\"sensorOffline\":") + (sm.sensorOffline ? "true" : "false");
-  j += ",\"localMinutes\":" + (sm.hasTime ? String(sm.localMinutes) : String("null")) + "}";
-  snprintf(buf, sizeof buf, ",\"config\":{\"moistureDryRaw\":%d,\"moistureWetRaw\":%d,\"mlPerSecond\":%.1f,\"ledMaxMa\":%d,\"waterThresholdPct\":%d}",
+  j += ",\"localMinutes\":" + (sm.hasTime ? String(sm.localMinutes) : String("null"));
+  j += String(",\"appOffline\":") + (sm.appOffline ? "true" : "false") + "}";
+  snprintf(buf, sizeof buf, ",\"config\":{\"moistureDryRaw\":%d,\"moistureWetRaw\":%d,\"mlPerSecond\":%.1f,\"ledMaxMa\":%d,\"waterThresholdPct\":%d",
            c.dryRaw, c.wetRaw, c.mlPerSecond, c.ledMaxMa, c.thresholdPct);
   j += buf;
-  j += String(",\"autoWaterBlocked\":") + (hwAutoWaterBlocked() ? "true" : "false") + "}";
+  j += String(",\"ringIdlePulse\":") + (c.ringIdlePulse ? "true" : "false") + ",\"demoHint\":" + (c.demoHint ? "true" : "false") + "}";
+  j += String(",\"autoWaterBlocked\":") + (hwAutoWaterBlocked() ? "true" : "false");
+  j += String(",\"ring\":\"") + sim::ringName(hwRingMode()) + "\"}";
   return j;
 }
 
@@ -429,6 +433,13 @@ static void handleAdminSim(WebServer &server) {
     else if (jsonBoolAt(p, &v)) pt.opOffline = v ? sim::OP_SET : sim::OP_CLEAR;
     else { sendError(server, 400, "sensorOffline muss true, false oder null sein"); return; }
   }
+  p = jsonFindValue(b, "appOffline");   // v1.3
+  if (p) {
+    bool v;
+    if (jsonNullAt(p)) pt.opAppOffline = sim::OP_CLEAR;
+    else if (jsonBoolAt(p, &v)) pt.opAppOffline = v ? sim::OP_SET : sim::OP_CLEAR;
+    else { sendError(server, 400, "appOffline muss true, false oder null sein"); return; }
+  }
   hwSimPatch(pt);
   sendJson(server, 200, adminStateJson(rest));
 }
@@ -468,6 +479,15 @@ static void handleAdminConfig(WebServer &server) {
     const char *p = jsonFindValue(b, f.key);
     if (!p) continue;
     if (!jsonNumberAt(p, f.val, 1e9)) { sendError(server, 400, "Falscher Typ: Kalibrierwerte müssen Zahlen sein"); return; }
+    *f.has = true;
+  }
+  struct { const char *key; bool *has; bool *val; } schalter[] = {   // v1.3: Anzeige-Schalter
+    { "ringIdlePulse", &pt.hasPulse, &pt.pulse }, { "demoHint", &pt.hasHint, &pt.hint },
+  };
+  for (const auto &f : schalter) {
+    const char *p = jsonFindValue(b, f.key);
+    if (!p) continue;
+    if (!jsonBoolAt(p, f.val)) { sendError(server, 400, "Falscher Typ: ringIdlePulse und demoHint müssen true oder false sein"); return; }
     *f.has = true;
   }
   if (!hwApplyCalibration(pt)) {

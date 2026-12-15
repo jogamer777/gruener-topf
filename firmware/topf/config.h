@@ -3,7 +3,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "0.3.0"
+#define FW_VERSION "0.4.0"
 
 // ---------- Lokale Einstellungen (gitignored, Repo ist öffentlich!) ----------
 // config.local.h überschreibt Werte dieser Datei (ADMIN_PIN, optional AP_PASSWORD). Vorlage: config.local.h.example.

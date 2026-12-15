@@ -1,4 +1,4 @@
-# API-Vertrag App ⇄ Firmware (v1.2)
+# API-Vertrag App ⇄ Firmware (v1.3)
 
 Dieser Vertrag gilt zwischen der React-App (`app/src/api/**`) und der ESP-Firmware (`firmware/topf/**`).
 Änderungen zuerst hier, dann im Code, und in `TASKS.md` vermerken.
@@ -86,7 +86,7 @@ Alle Werte in `GET /api/state` sind die **wirksamen** Werte: Ist im Admin-Modus 
 | `light` | object | *(v1.1)* Lichtplan der Leuchtstäbe, siehe unten |
 | `settings` | object | Einstellungen, siehe unten |
 | `moistureValid` | bool | *(v1.2)* `false`, wenn die Bodenfeuchte nicht verwertbar ist (Admin-Simulation `sensorOffline`). `moisturePct` behält dann den zuletzt gültigen bzw. simulierten Wert (bleibt eine Zahl, damit ältere Apps nicht brechen), `rawMoisture` ist `0`. Die App soll bei `false` statt der Zahl „Sensor offline“ o. ä. zeigen. Im Normalbetrieb immer `true` |
-| `sim` | object | *(v1.2)* `{ "active": bool, "fields": string[] }`. `active` = mindestens ein Faktor ist simuliert; `fields` nennt sie (`moisturePct`, `tankMl`, `tempC`, `health`, `sensorOffline`, `localMinutes`). Die App zeigt bei `active` überall „Demo-Modus aktiv“. Solange `active` gilt, gießt die Automatik **nicht** (Sicherheitsregel, siehe Admin-Modus) |
+| `sim` | object | *(v1.2)* `{ "active": bool, "fields": string[], "hint": bool }`. `active` = mindestens ein Faktor ist simuliert; `fields` nennt sie (`moisturePct`, `tankMl`, `tempC`, `health`, `sensorOffline`, `localMinutes`, *(v1.3)* `appOffline`). Die App zeigt bei `active && hint` überall „Demo-Modus aktiv“. *(v1.3)* `hint` = `config.demoHint` (Admin-Schalter „Demo-Hinweis ausblenden“, gilt für **alle** Handys; fehlt das Feld, gilt `true`). Steht `appOffline` in `fields`, zeigt **jede** App den Topf als offline (Vorführung), obwohl sie ihn weiter abfragt. Solange `active` gilt, gießt die Automatik **nicht** (Sicherheitsregel, siehe Admin-Modus) |
 | `notice` | object oder `null` | *(v1.2)* Ereignis für App-Mitteilungen: `{ "seq": int, "kind": string }`, siehe „Mitteilungen (`notice`)“ unten; sonst `null` |
 
 #### Einstellungen (`settings`)
@@ -268,20 +268,35 @@ Echte und simulierte Werte getrennt (Header `X-Admin-Token`):
     "active": true,
     "fields": ["moisturePct", "tankMl"],
     "moisturePct": 20, "tankMl": 40.0, "tempC": null, "health": null,
-    "sensorOffline": false, "localMinutes": null
+    "sensorOffline": false, "localMinutes": null, "appOffline": false
   },
   "config": {
     "moistureDryRaw": 2800, "moistureWetRaw": 1300, "mlPerSecond": 10.0,
-    "ledMaxMa": 500, "waterThresholdPct": 35
+    "ledMaxMa": 500, "waterThresholdPct": 35, "ringIdlePulse": true, "demoHint": true
   },
-  "autoWaterBlocked": true
+  "autoWaterBlocked": true,
+  "ring": "ok"
 }
 ```
 
 - `real`: was der Topf ohne Simulation meldet (`health` aus den echten Werten berechnet, `localMinutes` aus der von der App gesendeten Uhrzeit oder `null`).
-- `sim`: `active`/`fields` wie in `GET /api/state`; je Faktor der simulierte Wert oder `null` (= echt). `sensorOffline` ist `true`, solange der Sensor als offline simuliert wird, sonst `false`.
+- `sim`: `active`/`fields` wie in `GET /api/state`; je Faktor der simulierte Wert oder `null` (= echt). `sensorOffline` ist `true`, solange der Sensor als offline simuliert wird, sonst `false`; ebenso *(v1.3)* `appOffline`.
 - `config`: die gespeicherte Kalibrierung (siehe `POST /api/admin/config`).
 - `autoWaterBlocked`: `true` solange `sim.active` (Automatik gesperrt).
+- `ring` *(v1.3)*: was der LED-Ring gerade zeigt (gleiche Logik wie die LEDs, damit die Vorführung ohne Blick auf den Topf prüfbar ist). Reihenfolge = Vorrang:
+
+  | `ring` | Anzeige |
+  | --- | --- |
+  | `test` | LED-Test (Farbdurchlauf) |
+  | `pump` | blaues Lauflicht, Pumpe läuft |
+  | `flash` | 1,5 s weißes Aufblitzen (`notify_test`) |
+  | `level` | 5 s Füllstand (blau) nach Gießen, `watered`, Tank voll oder gesperrtem Taster |
+  | `empty` | rot, schnell pulsierend: wirksamer Tank unter einer Portion |
+  | `sensor` | violett pulsierend: Sensor offline |
+  | `critical` | orange, schnell: Erde trockener als die Gießschwelle und Health unter 40 |
+  | `dry` | orange, langsam: Erde trockener als die Gießschwelle |
+  | `low` | gelb, langsam: Tank unter 30 % |
+  | `ok` | grün: alles gut; pulsiert langsam bei `config.ringIdlePulse`, sonst ruhig |
 - `expiresInS`: Restgültigkeit des verwendeten Tokens.
 - Die Antworten aller folgenden POST-Endpunkte (`sim`, `event`, `config`, `reset`, `tank/fill`) sind genau dieser Admin-State (ohne `ok`).
 
@@ -296,6 +311,7 @@ Body: Teilmenge von
 | `tempC` | number | −10–60 | Gerätetemperatur (`tempC`) |
 | `health` | int | 0–100 | Health fest; ohne diesen Wert wird Health aus der (simulierten) Bodenfeuchte und dem (simulierten) Tank berechnet |
 | `sensorOffline` | bool | `true`/`false` | `true`: `moistureValid:false` (siehe State); `false` = wie `null` |
+| `appOffline` | bool | `true`/`false` | *(v1.3)* `true`: alle Apps zeigen den Topf als offline (nur Anzeige, der Topf bleibt erreichbar; Automatik ist wie bei jeder Simulation gesperrt); `false` = wie `null` |
 | `localMinutes` | int | 0–1439 | Uhrzeit des Geräts in Minuten seit Mitternacht: `timeSet` ist dann `true`, der Lichtplan folgt ihr. Die simulierte Uhrzeit steht **fest** (läuft nicht weiter), die echte Uhrzeit bleibt unberührt |
 
 - **`null` = dieser Faktor geht zurück auf echt.** Nicht genannte Felder ändern sich nicht. `{}` ändert nichts (`200`).
@@ -309,18 +325,20 @@ Body: Teilmenge von
 
 ### `POST /api/admin/event`
 
-Body: `{ "name": "<preset>" }`. Setzt die unten genannten Sim-Felder (andere bleiben unberührt) und löst eine Mitteilung (`notice`, `kind` = Preset-Name) aus. Unbekannter Name: `400` mit den gültigen Namen im Text. `T` = `config.waterThresholdPct` (Standard 35), `C` = `tankCapacityMl` (400).
+Body: `{ "name": "<preset>" }`. Setzt die unten genannten Sim-Felder (andere bleiben unberührt) und löst eine Mitteilung (`notice`, `kind` = Preset-Name) aus. *(v1.3)* Damit der Ring **unabhängig von der Reihenfolge** die Farbe des Ereignisses zeigt, räumt ein Preset außerdem Zustände ab, die mit höherem Vorrang davorliegen würden (siehe „setzt zusätzlich“). Unbekannter Name: `400` mit den gültigen Namen im Text. `T` = `config.waterThresholdPct` (Standard 35), `C` = `tankCapacityMl` (400).
 
-| `name` | setzt (Sim-Felder) | Wirkung am Gerät |
+| `name` | setzt (Sim-Felder) | Wirkung am Gerät (`ring`) |
 | --- | --- | --- |
-| `tank_warning` | `tankMl = 0,25 · C` (100 ml, 25 %) | Ring gelb pulsierend |
-| `tank_empty` | `tankMl = 0` | Ring rot (schnell pulsierend); `POST /api/water` antwortet `409 Tank ist leer` |
-| `thirsty` | `moisturePct = max(0, T − 10)` (Standard 25), `health = 55`, `sensorOffline` zurück | Ring orange |
-| `critical` | `moisturePct = 10`, `health = 20`, `sensorOffline` zurück | Ring orange, schneller pulsierend |
-| `stable` | `moisturePct = min(100, max(65, T + 20))` (Standard 65), `tankMl = 0,75 · C` (300 ml), `health = 90`, `sensorOffline` zurück | Ring grün |
-| `watered` | `moisturePct = min(100, max(70, T + 30))` (Standard 70), `health = 85`, `sensorOffline` zurück. **Pumpt nicht** | Ring zeigt 5 s den Füllstand |
-| `notify_test` | keine | Ring blitzt 1,5 s weiß; nur die Mitteilung |
-| `sensor_offline` | `sensorOffline = true` | Ring violett pulsierend |
+| `tank_warning` | `tankMl = 0,25 · C` (100 ml, 25 %), `sensorOffline` zurück; **setzt zusätzlich** `moisturePct = min(100, max(65, T + 20))`, falls die wirksame Bodenfeuchte unter `T` liegt | `low`: gelb pulsierend |
+| `tank_empty` | `tankMl = 0` | `empty`: rot, schnell pulsierend; `POST /api/water` antwortet `409 Tank ist leer` |
+| `thirsty` | `moisturePct = max(0, T − 10)` (Standard 25), `health = 55`, `sensorOffline` zurück | `dry`: orange |
+| `critical` | `moisturePct = 10`, `health = 20`, `sensorOffline` zurück | `critical`: orange, schnell pulsierend |
+| `stable` | `moisturePct = min(100, max(65, T + 20))` (Standard 65), `tankMl = 0,75 · C` (300 ml), `health = 90`, `sensorOffline` zurück | `ok`: grün |
+| `watered` | `moisturePct = min(100, max(70, T + 30))` (Standard 70), `health = 85`, `sensorOffline` zurück. **Pumpt nicht** | 5 s `level`, danach `ok` |
+| `notify_test` | keine | 1,5 s `flash`, danach wie vorher; nur die Mitteilung |
+| `sensor_offline` | `sensorOffline = true` | `sensor`: violett pulsierend |
+
+*(v1.3)* **Setzt zusätzlich bei `thirsty`, `critical`, `watered`, `sensor_offline`:** liegt der wirksame Tank unter einer Portion (`portionMl`), wird `tankMl = 0,75 · C` simuliert, sonst bliebe der Ring rot. Ergebnis: Nach jedem Preset zeigt der Ring die Farbe aus der Tabelle, egal welches Preset davor lief (am Host geprüft, `firmware/test/admin_test.cpp`).
 
 Die Presets lösen **nie** die Pumpe aus. Antwort `200`: Admin-State.
 
@@ -335,9 +353,11 @@ Kalibrierung, in `Preferences` gespeichert (übersteht den Neustart, anders als 
 | `mlPerSecond` | number | 2,0–20,0 | 10,0 | Förderleistung der Pumpe in ml/s (Laufzeit einer Portion, berechneter Tank, `ml`-Angaben). Die Portion bleibt auf 10 s begrenzt |
 | `ledMaxMa` | int | 50–500 | 500 | Stromlimit der LEDs in mA (FastLED bei 5 V). **500 ist die harte Obergrenze**, größere Werte werden auf 500 geklemmt |
 | `waterThresholdPct` | int | 0–100 | 35 | Gießschwelle in %; identisch mit `settings.moisture.value` (beide Wege ändern denselben Wert) |
+| `ringIdlePulse` | bool | – | `true` | *(v1.3)* Ring pulsiert im Zustand „alles gut“ (`ring: ok`); `false` = ruhig grün. Warnfarben pulsieren immer |
+| `demoHint` | bool | – | `true` | *(v1.3)* Apps zeigen bei aktiver Simulation „Demo-Modus aktiv“ (`sim.hint` in `GET /api/state`); `false` blendet den Hinweis auf **allen** Handys aus |
 
 - Es muss gelten `moistureDryRaw − moistureWetRaw ≥ 200`, sonst `400` `{ "ok": false, "error": "…" }` und **nichts** wird übernommen (alles oder nichts).
-- Falscher Typ: `400`. Unbekannte Schlüssel werden ignoriert. Zahlen werden gerundet (`mlPerSecond`: eine Nachkommastelle).
+- Falscher Typ (auch Zahl statt `bool`): `400`. Unbekannte Schlüssel werden ignoriert. Zahlen werden gerundet (`mlPerSecond`: eine Nachkommastelle).
 - Die Bodenfeuchte wird sofort mit der neuen Kalibrierung aus dem letzten Rohwert neu berechnet.
 - Antwort `200`: Admin-State.
 
@@ -348,7 +368,7 @@ Body optional: `{ "scope": "sim" | "config" | "all" }` (Standard `all`).
 | `scope` | Wirkung |
 | --- | --- |
 | `sim` | alle simulierten Faktoren zurück auf echt („Alles zurück auf echt“) |
-| `config` | Werkseinstellung: Kalibrierung (Werte der Tabelle oben), `settings` (Leuchtstäbe 100 %/auto, Gießschwelle 35 %/auto, Soll-Temperatur 22 °C/auto) und Lichtplan (an, 08:00–20:00) |
+| `config` | Werkseinstellung: Kalibrierung und Anzeige-Schalter (Werte der Tabelle oben), `settings` (Leuchtstäbe 100 %/auto, Gießschwelle 35 %/auto, Soll-Temperatur 22 °C/auto) und Lichtplan (an, 08:00–20:00) |
 | `all` | beides |
 
 Nicht betroffen: Tankstand (physikalisch), Uhrzeit von der App, laufende Pumpe, offene Tokens. Antwort `200`: Admin-State.
@@ -366,7 +386,7 @@ Kein Body. Startet einen Farbdurchlauf auf Ring und Leuchtstäben (rot, grün, b
 
 ### Mitteilungen (`notice`, in `GET /api/state`)
 
-Für die App-Mitteilungen („Tank fast leer“, „Pflanze durstig“ …). `notice` ist `{ "seq": int, "kind": string }`, solange das jüngste Ereignis **höchstens 20 s** zurückliegt, sonst `null`. `seq` zählt bei **jedem** Ereignis (Admin-Event) hoch, `kind` ist der Preset-Name (`tank_warning`, `tank_empty`, `thirsty`, `critical`, `stable`, `watered`, `notify_test`, `sensor_offline`). Das Fenster von 20 s lässt jedem Gerät im Hotspot mit dem 2-s-Polling genug Zeit, es zu sehen; die App zeigt jedes Ereignis **einmal** und merkt sich dafür das zuletzt gezeigte `seq`. Da `seq` im RAM zählt und nach einem Neustart des Topfs wieder bei 1 beginnt, vergleicht die App auf **Ungleichheit** zum gemerkten Wert (nicht auf „größer“), und nur, solange `notice` nicht `null` ist. Echte Gerätezustände (Tank wirklich fast leer o. ä.) erzeugen **kein** `notice`; dafür leitet die App wie bisher selbst Mitteilungen aus Zustandswechseln ab.
+Für die App-Mitteilungen („Tank fast leer“, „Pflanze durstig“ …). `notice` ist `{ "seq": int, "kind": string }`, solange das jüngste Ereignis **höchstens 20 s** zurückliegt, sonst `null`. `seq` zählt bei **jedem** Ereignis (Admin-Event) hoch, `kind` ist der Preset-Name (`tank_warning`, `tank_empty`, `thirsty`, `critical`, `stable`, `watered`, `notify_test`, `sensor_offline`). Das Fenster von 20 s lässt jedem Gerät im Hotspot mit dem 2-s-Polling genug Zeit, es zu sehen; die App zeigt jedes Ereignis **einmal** und merkt sich dafür das zuletzt gezeigte `seq`. Da `seq` im RAM zählt, beginnt es *(v1.3)* nach einem Neustart bei einem **zufälligen** Wert (sonst würde ein Handy, das zuletzt `seq 1` gesehen hat, das erste neue Ereignis verschlucken). Die App vergleicht auf **Ungleichheit** zum gemerkten Wert (nicht auf „größer“), und nur, solange `notice` nicht `null` ist. Es gibt **einen** Platz: Zwei Ereignisse innerhalb von 2 s (ein Abfrage-Takt) überschreiben sich, ein zweites Handy sieht dann nur das letzte. Im Admin-Panel deshalb Ereignisse nicht schneller als etwa alle 3 s auslösen. Echte Gerätezustände (Tank wirklich fast leer o. ä.) erzeugen **kein** `notice`; dafür leitet die App wie bisher selbst Mitteilungen aus Zustandswechseln ab.
 
 ## Statische App und Captive-Portal
 
@@ -409,3 +429,4 @@ curl -s -X POST -H 'Content-Type: application/json' -d '{"seconds":3}' http://lo
 - v1: Erstfassung. Gegenüber dem Entwurf v0 ergänzt: Fehlertabelle, `409` bei leerem Tank, Captive-Portal-Details, Rundung/Begrenzung, `tempSource`-Semantik.
 - v1.1: Neu `POST /api/time`, `POST /api/light`, `GET /api/history`; neue State-Felder `portionMl`, `pumpRemainingS`, `waterLockS`, `lastWateredAgoMin`, `lastWateredMl`, `timeSet`, `localMinutes`, `light`; `tankCapacityMl` am Lite = 400, `portionMl` = 60; `POST /api/water` ohne Body = eine Portion, Antwort mit `seconds`/`ml`, kein Verlängern bei laufender Pumpe, `429` bei Mindestpause (5 s) und Gießbudget (240 ml / 10 min), `413` bei zu großem Body. Bedeutung von `rimlight` (nur Leuchtstäbe, `auto` = Lichtplan) und `moisture` (Bodenfeuchte-Schwelle) sowie `temperature` (nur gespeichert) präzisiert; `fw` = `0.2.0`.
 - v1.2: Neu der Admin-Modus (`POST /api/admin/login|logout|sim|event|config|reset|tank/fill|led-test`, `GET /api/admin/state`, Header `X-Admin-Token`, Fehler `401`/`423`); `GET /api/state` bekommt `moistureValid`, `sim{active,fields}` und `notice{seq,kind}|null`. Sicherheitsregeln (Pumpen-Zeitlimit, Pause, Budget, LED-Limit) gelten unverändert, die Automatik gießt bei aktiver Simulation nicht. `fw` = `0.3.0`.
+- v1.3: `config.ringIdlePulse` (Ring pulsiert bei „alles gut“ oder leuchtet ruhig) und `config.demoHint` → `sim.hint` (Demo-Hinweis für alle Handys); Sim-Feld `appOffline` (alle Apps zeigen offline); `ring` im Admin-State; Presets räumen höherrangige Ring-Zustände ab (Ring zeigt unabhängig von der Reihenfolge die Ereignisfarbe); `notice.seq` startet nach dem Neustart zufällig. `fw` = `0.4.0`.

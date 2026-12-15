@@ -1,4 +1,4 @@
-// Host-Test für den Admin-Modus (v1.2): firmware/topf/admin_auth.h, sim.h und die Teile von logic.h, die dazugehören.
+// Host-Test für den Admin-Modus (v1.2/v1.3): firmware/topf/admin_auth.h, sim.h und die Teile von logic.h, die dazugehören.
 // Ohne Gerät, ohne Framework. Bauen und starten:
 //   c++ -std=c++17 -Wall -Wextra -o /tmp/admin_test firmware/test/admin_test.cpp && /tmp/admin_test
 // Die PIN "4711" unten ist ein Testwert, nicht die PIN eines Geräts.
@@ -303,67 +303,71 @@ static int feldMaske(const Sim &s) {
 }
 enum { M = 1, T = 2, TE = 4, H = 8, O = 16, TI = 32 };
 
+// Wirksame Werte, bei denen kein Preset etwas abräumen muss (voller Tank, nasse Erde)
+static const Effective NEUTRAL = { 1e9f, 100 };
+static const float PORTION = 60;
+
 static void testPresets() {
   const float C = 400;
   Sim s;
   // tank_warning
-  applyPreset(s, P_TANK_WARNING, 35, C);
+  applyPreset(s, P_TANK_WARNING, 35, C, NEUTRAL, PORTION);
   CHECK_EQ(feldMaske(s), T); CHECK_NEAR(s.tankMl, 100);
   // tank_empty (nur Tank, überschreibt die Warnung)
-  applyPreset(s, P_TANK_EMPTY, 35, C);
+  applyPreset(s, P_TANK_EMPTY, 35, C, NEUTRAL, PORTION);
   CHECK_EQ(feldMaske(s), T); CHECK_NEAR(s.tankMl, 0);
   // thirsty: Standardschwelle 35 -> 25 %, Health 55
-  s = Sim(); applyPreset(s, P_THIRSTY, 35, C);
+  s = Sim(); applyPreset(s, P_THIRSTY, 35, C, NEUTRAL, PORTION);
   CHECK_EQ(feldMaske(s), M | H); CHECK_EQ(s.moisturePct, 25); CHECK_EQ(s.health, 55);
-  s = Sim(); applyPreset(s, P_THIRSTY, 5, C);
+  s = Sim(); applyPreset(s, P_THIRSTY, 5, C, NEUTRAL, PORTION);
   CHECK_EQ(s.moisturePct, 0);                                  // nie negativ
-  s = Sim(); applyPreset(s, P_THIRSTY, 60, C);
+  s = Sim(); applyPreset(s, P_THIRSTY, 60, C, NEUTRAL, PORTION);
   CHECK_EQ(s.moisturePct, 50);
   // critical
-  s = Sim(); applyPreset(s, P_CRITICAL, 35, C);
+  s = Sim(); applyPreset(s, P_CRITICAL, 35, C, NEUTRAL, PORTION);
   CHECK_EQ(feldMaske(s), M | H); CHECK_EQ(s.moisturePct, 10); CHECK_EQ(s.health, 20);
   // stable: max(65, T+20), min 100; Tank 75 %, Health 90
-  s = Sim(); applyPreset(s, P_STABLE, 35, C);
+  s = Sim(); applyPreset(s, P_STABLE, 35, C, NEUTRAL, PORTION);
   CHECK_EQ(feldMaske(s), M | T | H); CHECK_EQ(s.moisturePct, 65); CHECK_NEAR(s.tankMl, 300); CHECK_EQ(s.health, 90);
-  s = Sim(); applyPreset(s, P_STABLE, 60, C);
+  s = Sim(); applyPreset(s, P_STABLE, 60, C, NEUTRAL, PORTION);
   CHECK_EQ(s.moisturePct, 80);
-  s = Sim(); applyPreset(s, P_STABLE, 95, C);
+  s = Sim(); applyPreset(s, P_STABLE, 95, C, NEUTRAL, PORTION);
   CHECK_EQ(s.moisturePct, 100);
   // watered: max(70, T+30), Health 85, Pumpe/Tank unberührt
-  s = Sim(); applyPreset(s, P_WATERED, 35, C);
+  s = Sim(); applyPreset(s, P_WATERED, 35, C, NEUTRAL, PORTION);
   CHECK_EQ(feldMaske(s), M | H); CHECK_EQ(s.moisturePct, 70); CHECK_EQ(s.health, 85);
-  s = Sim(); applyPreset(s, P_WATERED, 50, C);
+  s = Sim(); applyPreset(s, P_WATERED, 50, C, NEUTRAL, PORTION);
   CHECK_EQ(s.moisturePct, 80);
-  s = Sim(); applyPreset(s, P_WATERED, 90, C);
+  s = Sim(); applyPreset(s, P_WATERED, 90, C, NEUTRAL, PORTION);
   CHECK_EQ(s.moisturePct, 100);
   // notify_test: setzt nichts
-  s = Sim(); applyPreset(s, P_NOTIFY_TEST, 35, C);
+  s = Sim(); applyPreset(s, P_NOTIFY_TEST, 35, C, NEUTRAL, PORTION);
   CHECK_EQ(feldMaske(s), 0); CHECK(!s.active());
   s = Sim(); s.hasTemp = true; s.tempC = 30;
-  applyPreset(s, P_NOTIFY_TEST, 35, C);                         // vorhandene Simulation bleibt
+  applyPreset(s, P_NOTIFY_TEST, 35, C, NEUTRAL, PORTION);                         // vorhandene Simulation bleibt
   CHECK_EQ(feldMaske(s), TE); CHECK_NEAR(s.tempC, 30);
   // sensor_offline
-  s = Sim(); applyPreset(s, P_SENSOR_OFFLINE, 35, C);
+  s = Sim(); applyPreset(s, P_SENSOR_OFFLINE, 35, C, NEUTRAL, PORTION);
   CHECK_EQ(feldMaske(s), O);
 
   // Presets, die die Bodenfeuchte setzen, heben einen simulierten Sensorausfall auf
   const Preset mitFeuchte[] = { P_THIRSTY, P_CRITICAL, P_STABLE, P_WATERED };
   for (Preset p : mitFeuchte) {
-    s = Sim(); applyPreset(s, P_SENSOR_OFFLINE, 35, C);
-    applyPreset(s, p, 35, C);
+    s = Sim(); applyPreset(s, P_SENSOR_OFFLINE, 35, C, NEUTRAL, PORTION);
+    applyPreset(s, p, 35, C, NEUTRAL, PORTION);
     CHECK(!s.sensorOffline);
   }
   // tank_* lassen Bodenfeuchte, Health, Temperatur und Zeit unberührt
   s = Sim(); s.hasMoisture = true; s.moisturePct = 77; s.hasHealth = true; s.health = 42; s.hasTime = true; s.localMinutes = 100;
-  applyPreset(s, P_TANK_EMPTY, 35, C);
+  applyPreset(s, P_TANK_EMPTY, 35, C, NEUTRAL, PORTION);
   CHECK_EQ(s.moisturePct, 77); CHECK_EQ(s.health, 42); CHECK_EQ(s.localMinutes, 100);
   // Temperatur und Uhrzeit setzt KEIN Preset
   for (int i = 0; i < PRESET_COUNT; i++) {
-    s = Sim(); applyPreset(s, (Preset)i, 35, C);
+    s = Sim(); applyPreset(s, (Preset)i, 35, C, NEUTRAL, PORTION);
     CHECK((feldMaske(s) & (TE | TI)) == 0);
   }
   // Tankgröße geht ein
-  s = Sim(); applyPreset(s, P_TANK_WARNING, 35, 200);
+  s = Sim(); applyPreset(s, P_TANK_WARNING, 35, 200, NEUTRAL, PORTION);
   CHECK_NEAR(s.tankMl, 50);
 
   // Namen: acht, eindeutig, Rundreise, keine Treffer für Unbekanntes
@@ -494,6 +498,103 @@ static void testLogik() {
   CHECK(!autoWaterAllowed(false, true, false, 20, 35, true, 60000, 59, 60));     // Tank reicht nicht für eine Portion
 }
 
+// ---------- v1.3: Ring-Anzeige und reihenfolgeunabhängige Presets ----------
+// Nachbildung von hardware.cpp: wirksame Werte = Simulation, sonst echt.
+struct Echt { float tankMl; int moisturePct; };
+static Effective wirksam(const Sim &s, Echt e) { return { s.hasTank ? s.tankMl : e.tankMl, s.hasMoisture ? s.moisturePct : e.moisturePct }; }
+static RingMode ringNach(const Sim &s, Echt e, int T, float C) {
+  Effective w = wirksam(s, e);
+  RingInput in;
+  in.tankMl = w.tankMl; in.portionMl = PORTION; in.tankPct = (int)lroundf(w.tankMl * 100.0f / C);
+  in.moistureValid = !s.sensorOffline; in.moisturePct = w.moisturePct; in.thresholdPct = T;
+  in.health = s.hasHealth ? s.health : logic::healthOf(w.moisturePct, T, in.tankPct);
+  return ringMode(in);
+}
+static void preset(Sim &s, Preset p, Echt e, int T, float C) { applyPreset(s, p, T, C, wirksam(s, e), PORTION); }
+
+static void testRing() {
+  // Vorrang
+  RingInput in; in.tankMl = 300; in.portionMl = 60; in.tankPct = 75; in.moisturePct = 60; in.thresholdPct = 35; in.health = 90;
+  CHECK_EQ(ringMode(in), RING_OK);
+  RingInput t = in; t.tankPct = 25; CHECK_EQ(ringMode(t), RING_LOW);
+  t = in; t.moisturePct = 20; CHECK_EQ(ringMode(t), RING_DRY);
+  t.health = 39; CHECK_EQ(ringMode(t), RING_CRITICAL);
+  t.moistureValid = false; CHECK_EQ(ringMode(t), RING_SENSOR);
+  t.tankMl = 59; CHECK_EQ(ringMode(t), RING_EMPTY);
+  t.level = true; CHECK_EQ(ringMode(t), RING_LEVEL);
+  t.flash = true; CHECK_EQ(ringMode(t), RING_FLASH);
+  t.pump = true; CHECK_EQ(ringMode(t), RING_PUMP);
+  t.ledTest = true; CHECK_EQ(ringMode(t), RING_TEST);
+  // Puls: nur „alles gut“ lässt sich beruhigen, Warnungen pulsieren immer
+  CHECK_EQ(ringLook(RING_OK, true).bpm, 10); CHECK_EQ(ringLook(RING_OK, false).bpm, 0);
+  for (RingMode m : { RING_EMPTY, RING_SENSOR, RING_CRITICAL, RING_DRY, RING_LOW }) {
+    CHECK(ringLook(m, false).bpm > 0); CHECK_EQ(ringLook(m, false).bpm, ringLook(m, true).bpm);
+  }
+  CHECK_EQ(ringLook(RING_OK, false).g, 180);
+  CHECK(strcmp(ringName(RING_OK), "ok") == 0); CHECK(strcmp(ringName(RING_CRITICAL), "critical") == 0);
+
+  // Jedes Preset nach jedem anderen, bei verschiedenen echten Lagen und Schwellen: der Ring zeigt die Ereignisfarbe.
+  const float C = 400;
+  const RingMode erwartet[PRESET_COUNT] = { RING_LOW, RING_EMPTY, RING_DRY, RING_CRITICAL, RING_OK, RING_OK /* nach den 5 s Füllstand */, RING_OK, RING_SENSOR };
+  const Echt lagen[] = { { 400, 60 }, { 0, 60 }, { 30, 5 }, { 400, 5 }, { 100, 40 }, { 59, 90 } };
+  const int schwellen[] = { 20, 35, 60 };
+  for (Echt e : lagen) for (int T : schwellen) for (int a = 0; a < PRESET_COUNT; a++) for (int b = 0; b < PRESET_COUNT; b++) {
+    Sim s;
+    preset(s, (Preset)a, e, T, C);
+    preset(s, (Preset)b, e, T, C);
+    RingMode r = ringNach(s, e, T, C);
+    if ((Preset)b == P_NOTIFY_TEST) {
+      Sim vorher; preset(vorher, (Preset)a, e, T, C);
+      CHECK_EQ(r, ringNach(vorher, e, T, C));                 // notify_test ändert nichts (nur Blitz)
+    } else if ((Preset)b == P_WATERED || (Preset)b == P_STABLE) {
+      CHECK(r == RING_OK || r == RING_LOW);                         // grün; gelb nur, wenn der Tank wirklich unter 30 % ist
+      Effective w = wirksam(s, e);
+      CHECK_EQ(r == RING_LOW, w.tankMl * 100.0f / C < 29.5f);
+      if ((Preset)b == P_STABLE) CHECK_EQ(r, RING_OK);
+    } else {
+      CHECK_EQ(r, erwartet[b]);
+    }
+  }
+  // tank_warning hebt nur zu trockene Erde an, nasse bleibt echt
+  Sim s; preset(s, P_TANK_WARNING, { 400, 80 }, 35, C);
+  CHECK(!s.hasMoisture);
+  s = Sim(); preset(s, P_TANK_WARNING, { 400, 10 }, 35, C);
+  CHECK(s.hasMoisture); CHECK_EQ(s.moisturePct, 65);
+  // Pflanzen-Presets füllen den Tank nur auf, wenn er sonst rot wäre
+  s = Sim(); preset(s, P_THIRSTY, { 200, 60 }, 35, C);
+  CHECK(!s.hasTank);
+  s = Sim(); preset(s, P_TANK_EMPTY, { 400, 60 }, 35, C); preset(s, P_THIRSTY, { 400, 60 }, 35, C);
+  CHECK(s.hasTank); CHECK_NEAR(s.tankMl, 300);
+}
+
+static void testAppOfflineUndSchalter() {
+  Sim s;
+  SimPatch p; p.opAppOffline = OP_SET;
+  applyPatch(s, p, 400);
+  CHECK(s.appOffline && s.active());
+  const char *namen[8]; int n = s.fieldNames(namen, 8);
+  CHECK_EQ(n, 1); CHECK(strcmp(namen[0], "appOffline") == 0);
+  p.opAppOffline = OP_CLEAR; applyPatch(s, p, 400);
+  CHECK(!s.appOffline && !s.active());
+  s.appOffline = true; s.clear(); CHECK(!s.appOffline);   // „Alles echt“ räumt es ab
+  // Kein Preset berührt appOffline
+  for (int i = 0; i < PRESET_COUNT; i++) {
+    s = Sim(); s.appOffline = true; applyPreset(s, (Preset)i, 35, 400, NEUTRAL, PORTION); CHECK(s.appOffline);
+  }
+  // Anzeige-Schalter: Standard an, einzeln umschaltbar, Rest bleibt
+  Calibration c = werk();
+  CHECK(c.ringIdlePulse && c.demoHint);
+  CalPatch cp; cp.hasPulse = true; cp.pulse = false;
+  CHECK(applyCalPatch(c, cp)); CHECK(!c.ringIdlePulse && c.demoHint); CHECK_EQ(c.dryRaw, 2800);
+  CalPatch hp; hp.hasHint = true; hp.hint = false;
+  CHECK(applyCalPatch(c, hp)); CHECK(!c.ringIdlePulse && !c.demoHint);
+  CalPatch kaputt; kaputt.hasDry = true; kaputt.dry = 1000; kaputt.hasPulse = true; kaputt.pulse = true;   // alles oder nichts
+  CHECK(!applyCalPatch(c, kaputt)); CHECK(!c.ringIdlePulse);
+  // notice.seq nach Neustart zufällig, unter 1 000 000
+  Notice no; no.seed(4000000123u); no.fire(P_STABLE, 0);
+  CHECK_EQ(no.seq, 124); CHECK(no.seq < 1000001);
+}
+
 int main() {
   testPinFormat();
   testConstTime();
@@ -507,6 +608,8 @@ int main() {
   testNotice();
   testKalibrierung();
   testLogik();
+  testRing();
+  testAppOfflineUndSchalter();
   printf("%d Prüfungen, %d Fehler\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
