@@ -8,7 +8,7 @@ Topf = WLAN-Hotspot `Gruener-Topf`, liefert die React-App aus dem Flash (LittleF
 Das Design stammt aus Figma („App Grüner Topf (EDU Version)“, Node `259-2`). Zugang ist über den Figma-Connector des Nutzers (OAuth) – kein Token im Repo.
 
 ## Entscheidungen (vom Nutzer bestätigt)
-- Repo privat, Name `gruener-topf`.
+- Repo **öffentlich** (vom Nutzer bewusst so gestellt, um es Kollegen zu zeigen), Name `gruener-topf`. Deshalb besonders streng: keine privaten Daten, keine Tokens, nicht auf privat zurückstellen.
 - Zielhardware: **XIAO ESP32-S3**, Pins: D3 Feuchtesensor (analog), D4 Pumpe (PWM), D5 LED-Ring (15 LEDs, WS2812B/GRB), D8 Leuchtstäbe (4×, GRB), D9 Taster (INPUT_PULLUP).
 - Architektur: ESP liefert statische App + kleine REST-API, Polling alle 2 s. Siehe Plan unten.
 
