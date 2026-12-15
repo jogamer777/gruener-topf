@@ -30,7 +30,7 @@ export default function DemoSettings() {
       <p className="m-0 mt-[2px] px-[27px] text-[15px] font-medium text-primary">Nur für die Demo, nicht Teil der App</p>
       <div className="mt-[17px] flex flex-col gap-[13px] px-[17px]">
         <Card padding="none" className="px-5 py-[18px]">
-          <h2 className="m-0 mb-[14px] text-[20px] font-bold text-ink">Darstellung</h2>
+          <h2 className="m-0 mb-[14px] text-[20px] font-bold text-ink">Demo-Funktionen</h2>
           <SettingRow
             size="md"
             title="Sprühnebel"

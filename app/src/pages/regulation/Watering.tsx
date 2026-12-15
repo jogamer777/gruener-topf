@@ -57,7 +57,7 @@ export default function Watering() {
   return (
     <AppShell back="/regulation" tone="card" title={LABELS.watering.title} titleSize="interLg">
       <div className="mt-[14px] flex flex-col gap-3 px-[17px]">
-        <Card tone="bg" padding="none" className="px-5 pt-[19px] pb-[26px]">
+        <Card tone="bg" padding="none" className="px-5 pt-[15px] pb-[19px]">
           <WaterButton
             phase={phase}
             progress={w.progress}
@@ -65,7 +65,7 @@ export default function Watering() {
             onClick={onCircle}
             label={phase === 'running' ? 'Pumpe stoppen' : LABELS.watering.button}
           />
-          <p className="m-0 mt-[19px] text-center text-[22px] leading-tight font-bold text-ink">{title}</p>
+          <p className="m-0 mt-[13px] text-center text-[22px] leading-tight font-bold text-ink">{title}</p>
           {lines.map((line, i) => (
             <p key={line} className={`m-0 text-center text-[15px] font-medium text-primary ${i === 0 ? 'mt-[5px]' : 'mt-[2px] text-[13px]'}`}>
               {line}

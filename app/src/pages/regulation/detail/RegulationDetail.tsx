@@ -21,7 +21,7 @@ const TITLES: Record<SettingKey, string> = {
 const DEFAULT_LIGHT_VALUE = 60
 
 const INPUT_CLASS =
-  'h-[40px] w-[104px] rounded-[12px] border-0 bg-surface px-3 text-[17px] font-bold text-ink outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50'
+  'h-[40px] w-[96px] rounded-[12px] border-0 bg-surface px-3 text-[17px] font-bold text-ink outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50 [&::-webkit-calendar-picker-indicator]:hidden'
 
 /**
  * Detailseite eines Reglers (Spec 4.3): eine Datei für `rimlight`, `moisture` und `temperature`.
@@ -58,7 +58,7 @@ export default function RegulationDetail({ settingKey }: { settingKey: SettingKe
 
   return (
     <AppShell back tone="card" title={TITLES[settingKey]}>
-      <div className="mt-[26px]">
+      <div className="mt-[32px]">
         <ModeSwitch
           auto={setting.auto}
           disabled={locked}
@@ -66,7 +66,7 @@ export default function RegulationDetail({ settingKey }: { settingKey: SettingKe
         />
       </div>
 
-      <div className="mt-[22px]">
+      <div className="mt-[29px]">
         {settingKey === 'rimlight' ? (
           setting.auto ? (
             <LightSwitch on={state?.light.on ?? true} />
@@ -93,17 +93,12 @@ export default function RegulationDetail({ settingKey }: { settingKey: SettingKe
         disabled={locked || setting.auto}
         onChange={(value) => setSetting(settingKey, { value })}
         captionExtra={chip ? <Chip>{chip}</Chip> : undefined}
-        className="mt-[8px]"
+        className="mt-[41px]"
       />
 
       <p className="m-0 mt-[24px] px-[33px] text-[22px] leading-[27px] font-bold text-ink">{hint}</p>
       {settingKey === 'moisture' && !setting.auto && (
         <p className="m-0 mt-[10px] px-[33px] text-[15px] font-medium text-primary">Im Modus Manuell gießt der Topf nur auf Befehl.</p>
-      )}
-      {settingKey === 'temperature' && (
-        <p className="m-0 mt-[10px] px-[33px] text-[15px] font-medium text-primary">
-          Der Topf hat keinen Temperatursensor für die Umgebung und keine Heizung. Der Sollwert wird nur gespeichert.
-        </p>
       )}
       {offline && (
         <p className="m-0 mt-[12px] px-[33px] text-[15px] font-bold text-coral">
