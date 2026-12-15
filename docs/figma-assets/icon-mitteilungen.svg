@@ -1,0 +1,8 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Mitteilungen-Button">
+<g id="Icon">
+<path id="Vector" d="M20.0167 32.5C20.2119 32.8552 20.499 33.1514 20.8479 33.3577C21.1968 33.564 21.5947 33.6729 22 33.6729C22.4053 33.6729 22.8032 33.564 23.1521 33.3577C23.501 33.1514 23.7881 32.8552 23.9833 32.5M15 17.3333C15 15.4768 15.7375 13.6963 17.0503 12.3836C18.363 11.0708 20.1435 10.3333 22 10.3333C23.8565 10.3333 25.637 11.0708 26.9497 12.3836C28.2625 13.6963 29 15.4768 29 17.3333C29 25.5 32.5 27.8333 32.5 27.8333H11.5C11.5 27.8333 15 25.5 15 17.3333Z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="black"/>
+</g>
+<circle id="Badge" cx="34" cy="12" r="5" fill="#F07356"/>
+</g>
+</svg>
