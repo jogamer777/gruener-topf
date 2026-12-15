@@ -130,6 +130,16 @@ Gut zu wissen:
 - Unter „Werte simulieren“ lässt sich jeder Faktor einzeln einstellen (Schalter an, dann Regler): Bodenfeuchte, Wassertank, Healthbar, Gerätetemperatur, Uhrzeit des Topfs, Sensor offline.
 - Karte „Topf“: „LED-Test“ (5 s Farbdurchlauf) ist ein guter Effekt am Gerät. Er startet nicht, solange die Pumpe läuft.
 
+### Vollbild auf dem iPhone (empfohlen)
+
+Safari kann Webseiten nicht im Vollbild zeigen. Die App lässt sich aber als Web-App auf den Home-Bildschirm legen und startet dann **ohne Safari-Leisten**. Die Live-Insel liegt dann wie im Figma genau auf der echten Dynamic Island, und die Tab-Leiste rückt über den Home-Balken.
+
+1. Mit dem WLAN „Gruener-Topf“ verbinden und in **Safari** `http://192.168.4.1` öffnen (nicht im Anmelde-Fenster, das nach dem Verbinden aufgeht).
+2. Teilen-Symbol → **„Zum Home-Bildschirm“** → „Als Web-App öffnen“ an lassen → Hinzufügen.
+3. Ab jetzt die App über das Icon „Grüner Topf“ starten (das WLAN des Topfs muss verbunden sein).
+
+Hinweise: Die Web-App hat einen **eigenen Speicher**, getrennt von Safari: Einrichtung, Admin-Anmeldung und Mitteilungsliste beginnen dort neu. Die Statusleiste (Uhrzeit, Akku) ist dort weiß auf hellem Hintergrund und daher schwer lesbar (Vorgabe von iOS für Vollbild-Web-Apps).
+
 ### Pumpe
 
 Die Pumpe ist **nach jedem Einschalten des Topfs aus** (Vorführgerät). Gießen geht erst, wenn im Admin-Panel unter „Topf“ **„Pumpe freigeben“** eingeschaltet ist; das gilt für App, Taster und Automatik. Vorher zeigt die Bewässerung „Pumpe ausgeschaltet“. Ausschalten stoppt eine laufende Pumpe sofort. Die Kalibrierung (Sensor trocken/nass, ml/s, LED-Limit) bleibt dagegen dauerhaft im Topf gespeichert, auch über Neustart und erneutes Flashen.
