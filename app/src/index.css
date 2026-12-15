@@ -43,11 +43,13 @@
   --text-splash: 68px;
   --text-splash--line-height: 0.95;
   --text-title: 48px;
-  --text-title--line-height: 1.08;
+  --text-title--line-height: 60px;
   --text-title-detail: 55px;
   --text-title-detail--line-height: 50px;
   --text-title-inter: 44px;
   --text-title-inter--line-height: 1.1;
+  --text-title-inter-lg: 46px;
+  --text-title-inter-lg--line-height: 1.1;
   --text-counter: 41px;
   --text-counter--line-height: 1;
   --text-action: 44px;

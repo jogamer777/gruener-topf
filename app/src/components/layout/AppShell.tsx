@@ -5,6 +5,15 @@ import PageTitle, { type PageTitleSize } from '../ui/PageTitle'
 import LiveIsland from './LiveIsland'
 import TabBar from './TabBar'
 
+/** Abstand Titel unter dem Zurück-Button je Titelgröße (pixelgenau gegen die Figma-Screens gemessen). */
+const BACK_TITLE_MARGIN: Record<PageTitleSize, string> = {
+  splash: 'mt-[10px]',
+  overview: 'mt-[10px]',
+  detail: 'mt-[10px]',
+  inter: 'mt-[2px]',
+  interLg: 'mt-[6px]',
+}
+
 export interface AppShellProps {
   children?: ReactNode
   /** „‹ Zurück“ anzeigen: `true` = einen Schritt zurück, Text = festes Ziel (Route). */
@@ -41,14 +50,18 @@ export default function AppShell({
   className,
 }: AppShellProps) {
   // Kopfbereich unter der Insel (Insel: y 11–51): Zurück-Button ab y 52, sonst Titel ab y 80.
-  const topPad = liveIsland ? (back ? 'pt-[52px]' : 'pt-[80px]') : 'pt-0'
+  const topPad = liveIsland ? (back ? 'pt-[52px]' : 'pt-[83px]') : 'pt-0'
   return (
     <div className={cn('min-h-dvh', tone === 'card' ? 'bg-card' : 'bg-bg')}>
       <div className="relative mx-auto min-h-dvh max-w-[402px]">
         {liveIsland && <LiveIsland />}
         <main className={cn('relative min-h-dvh', tabBar && 'pb-[99px]', topPad, className)}>
-          {back && <BackButton to={typeof back === 'string' ? back : undefined} className="ml-[7px]" />}
-          {title && <PageTitle size={titleSize ?? (back ? 'detail' : 'overview')}>{title}</PageTitle>}
+          {back && <BackButton to={typeof back === 'string' ? back : undefined} className="ml-[17px]" />}
+          {title && (
+            <PageTitle size={titleSize ?? (back ? 'detail' : 'overview')} className={back ? BACK_TITLE_MARGIN[titleSize ?? 'detail'] : undefined}>
+              {title}
+            </PageTitle>
+          )}
           {action && <div className="absolute top-[84px] right-4 z-10 flex size-11 items-center justify-center">{action}</div>}
           {children}
         </main>
