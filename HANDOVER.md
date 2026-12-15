@@ -1,6 +1,6 @@
 # HANDOVER.md – Stand für die nächste Claude-Instanz
 
-*Zuletzt aktualisiert: 2026-12-15 (Fundament E0 + API v1.1/Firmware-Steuerung F).* Bitte bei jeder größeren Änderung pflegen.
+*Zuletzt aktualisiert: 2026-12-15 (Fundament E0, API v1.1/Firmware-Steuerung F, Admin-Modus v1.2 AD-FW).* Bitte bei jeder größeren Änderung pflegen.
 
 ## Worum geht es?
 Schulprojekt „Grüner Topf“: smarter Pflanztopf. Das **Lite-Gerät** (XIAO ESP32-S3, bereits gelötet) soll bei der Vorführung ohne Router funktionieren:
@@ -15,7 +15,7 @@ Das Design stammt aus Figma („App Grüner Topf (EDU Version)“, Node `259-2`)
 ## Architektur
 ```
 app/            React 19 + TS + Vite 8 + Tailwind 4 + react-router 7 (HashRouter, umgesetzt)
-firmware/topf/  ESP-Sketch: topf.ino, hardware.*, net.*, api.*, config.h, partitions.csv (Basis fertig, nicht auf dem Gerät getestet)
+firmware/topf/  ESP-Sketch: topf.ino, hardware.*, net.*, api.*, config.h, logic.h, admin_auth.h, sim.h, partitions.csv (nicht auf dem Gerät getestet); lokal: config.local.h (gitignored, PIN)
 firmware/legacy/Topf_Lite.ino   bisherige Firmware ohne WLAN (Referenz für Pin-, Pumpen-, Tank-Logik)
 firmware/data/  Build-Ausgabe der App (gzip), gitignored
 docs/           api.md, design-spec.md, hardware.md, demo-ablauf.md, qa.md
@@ -63,6 +63,16 @@ bash scripts/dev.sh --port 5198 --strictPort &   # danach nur diesen Prozess bee
 curl -s -X POST -H 'Content-Type: application/json' -d '{"epochMs":1797336000000,"utcOffsetMin":60}' localhost:5198/api/time
 curl -s -X POST -H 'Content-Type: application/json' -d '{"fromMin":1320,"toMin":360}' localhost:5198/api/light   # 22:00–06:00
 curl -s -X POST localhost:5198/api/water ; curl -s localhost:5198/api/history   # ohne Body = eine Portion (60 ml, 6 s)
+# Host-Test des Admin-Modus (Sperre nach 3 Fehlversuchen, Token-Ablauf/-Limit, Klemmen, Presets, null-Rückfall, Auto-Gießen-Sperre)
+c++ -std=c++17 -Wall -Wextra -o /tmp/admin_test firmware/test/admin_test.cpp && /tmp/admin_test   # verifiziert: 1620 Prüfungen, 0 Fehler
+# Admin-Mock (Vertrag v1.2; Test-PIN 0000 NUR im Mock): Login, Token im Header X-Admin-Token
+bash scripts/dev.sh --port 5197 --strictPort &   # danach nur diesen Prozess beenden
+T=$(curl -s -X POST -H 'Content-Type: application/json' -d '{"pin":"0000"}' localhost:5197/api/admin/login | python3.11 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+curl -s -X POST -H 'Content-Type: application/json' -H "X-Admin-Token: $T" -d '{"name":"tank_warning"}' localhost:5197/api/admin/event
+curl -s -X POST -H 'Content-Type: application/json' -H "X-Admin-Token: $T" -d '{"moisturePct":20}' localhost:5197/api/admin/sim
+curl -s -X POST -H "X-Admin-Token: $T" localhost:5197/api/admin/reset   # alles zurück auf echt/Werkseinstellung
+# Admin-PIN am echten Gerät setzen (die Datei ist gitignored, NIE committen; Repo ist öffentlich):
+cp firmware/topf/config.local.h.example firmware/topf/config.local.h   # dann dort ADMIN_PIN ändern (4–8 Ziffern)
 # Firmware (arduino-cli, ESP32-Core 3.3.x, FQBN esp32:esp32:XIAO_ESP32S3)
 # (verifiziert) Kompilieren; partitions.csv im Sketch gibt 4,87 MB LittleFS, Details in docs/hardware.md
 arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32S3:CDCOnBoot=cdc,PartitionScheme=default_8MB --warnings default firmware/topf
@@ -84,6 +94,8 @@ scripts/flash.sh build-fs
 - `POST`-Bodies der API brauchen `Content-Type: application/json`, sonst sieht der WebServer den Body nicht.
 - Der Lite hat **keinen** Temperatur- und keinen Luftfeuchte-Sensor.
 - **API v1.1 / Firmware 0.2.0 (nicht am Gerät getestet):** Der Topf hat keine Uhr; die App sendet die Handy-Zeit (`POST /api/time`, `useTopf()` macht das selbst), nach Stromverlust ist sie weg und der Lichtplan läuft als „immer an“. `ML_PER_SECOND` (config.h, 10 ml/s aus dem Legacy-Sketch) muss mit einem Messbecher kalibriert werden (Taster kurz = 6 s). Gießen ist gegen schnelle Wiederholung gesichert (keine Verlängerung, 5 s Pause, 240 ml je 10 min, `429`); ein langsamer Client im offenen Hotspot kann `loop()` bis 5 s bremsen, die Pumpe schaltet über den Failsafe-Timer trotzdem ab (Details `docs/hardware.md`).
+
+- **Admin-Modus v1.2 / Firmware 0.3.0 (nicht am Gerät getestet):** Details in `docs/admin-modus.md`, `docs/api.md`, `docs/hardware.md`. Die PIN steht **nur** in `firmware/topf/config.local.h` (gitignored); ohne die Datei gilt `0000` mit Warnung auf der seriellen Schnittstelle. Der Arduino-Core definiert das Makro `HEX` – nie als Variablennamen verwenden. Im Sim-Modus gießt die Automatik nicht (Sicherheitsregel). `moisturePct` bleibt bei simuliertem Sensorausfall eine Zahl, die App prüft `moistureValid`. Die Admin-Oberfläche baut AD-UI mit `useAdmin()` aus `app/src/api/useAdmin.ts` und den Funktionen in `client.ts`.
 
 - Schrift: **Inter** als Variable Font aus `@fontsource-variable/inter` (eigene `@font-face` in `app/src/index.css`, Familienname `Inter`, 100–900, latin + latin-ext, woff2). Kein Google-Fonts-Import. Manrope und Helvetica Neue (Lizenz) werden nicht verwendet.
 - Bilder im Code ohne führenden Slash (`monstera.webp`), da `base: './'` und die App immer unter `/` liegt. CSS-`url('/shapes.webp')` schreibt Vite automatisch um.
