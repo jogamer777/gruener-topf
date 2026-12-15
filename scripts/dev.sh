@@ -7,4 +7,4 @@ if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.j
   npm ci
 fi
 
-exec npx vite --config vite.mock.config.ts "$@"
+exec npx vite "$@"

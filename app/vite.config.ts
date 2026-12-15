@@ -2,7 +2,7 @@ import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
 import { defineConfig } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
-// import { mockApi } from './vite.mock'
+import { mockApi } from './vite.mock.ts'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -12,7 +12,7 @@ export default defineConfig({
     react(),
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
-    // mockApi(),
+    mockApi(),   // nur im Dev-Server aktiv (apply: 'serve'), nicht im Build
   ],
   build: {
     target: 'es2022',
