@@ -48,7 +48,7 @@ export default function OnboardingFrame({
 }: OnboardingFrameProps) {
   const skipOnboarding = useSkipOnboarding()
   return (
-    <AppShell tabBar={false} liveIsland={false} tone={tone}>
+    <AppShell tabBar={false} header={false} tone={tone}>
       <div className={cn('relative flex min-h-dvh flex-col overflow-hidden', className)}>
         {backdrop}
         {(counter || (skip && skipPlacement === 'top')) && (

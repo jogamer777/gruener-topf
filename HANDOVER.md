@@ -118,8 +118,8 @@ Alles unter `app/src/`. Neue Seiten füllen nur **vorhandene Seitendateien**, `r
 |---|---|
 | Routen (eine Zeile je Route, alphabetisch, ALLE aus `docs/design-gap.md` 5.1–5.3, HashRouter in `App.tsx`) | `router.tsx` (Komponente `AppRoutes`) |
 | Seiten | `pages/monitoring/*` (E1), `pages/regulation/*`, `pages/demo/*` (E2), `pages/onboarding/*`, `pages/intro/*`, `pages/RootRedirect.tsx` (E3), `pages/admin/*` (AD-UI) |
-| Seitenrahmen mit Live-Aktivität, Tab-Leiste, Titel, Zurück | `components/layout/AppShell.tsx` (Props: `title`, `back`, `action`, `tone`, `liveIsland`, `tabBar`, `titleSize`) |
-| Bausteine | `components/layout/{TabBar,LiveIsland,NotificationProvider,NotificationBanner}.tsx`, `components/ui/{BackButton,Card,Button,Toggle,Chip,PageTitle}.tsx`, `components/admin/*` |
+| Seitenrahmen mit Demo-Hinweis, Tab-Leiste, Titel, Zurück | `components/layout/AppShell.tsx` (Props: `title`, `back`, `action`, `tone`, `header`, `tabBar`, `titleSize`). Live-Insel seit 2026-12-15 entfernt (design-spec 2.7) |
+| Bausteine | `components/layout/{TabBar,DemoBadge,NotificationProvider,NotificationBanner}.tsx`, `components/ui/{BackButton,Card,Button,Toggle,Chip,PageTitle}.tsx`, `components/admin/*` |
 | Farben/Radien/Typo/Schatten/Übergänge | `colors.css` (Variablen, Dark unter `[data-theme="dark"]`, **nicht aktiv**), `index.css` (`@theme`) |
 | Gerätedaten | `hooks/useDeviceState.ts` (`useDeviceState()`), `hooks/DeviceStateProvider.tsx` (EIN Polling), dünne Hülle um `api/useTopf.ts` |
 | Beschriftungen | `lib/labels.ts` (`LABELS`, `SETTING_TITLES`, …) |
@@ -180,7 +180,7 @@ Konzept und Bedienung: `docs/admin-modus.md` (Abschnitt „Oberfläche“). Prü
 - **Routen:** `/admin` (`pages/admin/AdminLogin.tsx`, Ziffernblock `components/admin/PinPad.tsx`) und `/admin/panel` (`pages/admin/AdminPanel.tsx`). Login ruft `adminLogin()` aus `api/client.ts` direkt (braucht `retryAfterS`/`attemptsLeft` aus dem Fehler); das Panel nutzt `useAdmin()`.
 - **`useAdmin()`:** Aktionen liefern jetzt `AdminResult` = `{ ok: true } | { ok: false, error: ApiRequestError }` (vorher `boolean`), damit jede Aktion eine eigene Rückmeldung zeigen kann.
 - **Bausteine** `components/admin/`: `AdminButton` (44 px, `plain|primary|warn`), `ConfirmButton` (zweimal tippen, 3 s), `AdminSection` (Karte), `SimFactor` (Schalter echt/simuliert + Regler/Uhrzeit, höchstens eine Anfrage gleichzeitig wie `useRegler`), `CalibrationForm` (Entwurf bis „Speichern“, prüft Bereiche und trocken − nass ≥ 200).
-- **Demo-Chip:** `LiveIsland` zeigt unter der Insel „Demo-Modus aktiv“ (Link aufs Panel), solange `simActive` oder „App offline zeigen“ aktiv ist. Text in `LABELS.demoMode`. Der Admin-Schalter „Demo-Hinweis ausblenden“ (`lib/demoChip.ts`, `localStorage`) unterdrückt ihn auf diesem Handy (Nutzerwunsch 2026-12-15).
+- **Demo-Chip:** `DemoBadge` zeigt oben mittig „Demo-Modus aktiv“ (Link aufs Panel), solange `simActive` (auch „App offline zeigen“). Text in `LABELS.demoMode`. Der Admin-Schalter „Demo-Hinweis“ (`sim.hint`, v1.3, am Topf) blendet ihn auf allen Handys aus.
 - **„App offline zeigen“:** `lib/demoOffline.ts` (`sessionStorage` `gt.demo.offline`, Zeitpunkt), `DeviceStateProvider` setzt dann `offline: true` und `lastSeen` auf diesen Zeitpunkt. Nur diese App, der Topf merkt nichts.
 - **Sensor offline (`moistureValid: false`):** Monitoring-Kachel „–“ + „Sensor offline“, Bodenfeuchte-Seite ohne Zahl mit Hinweis, Regulation „Erde jetzt Sensor offline“, Live-Aktivität „offline“. Text: `LABELS.moisture.sensorOffline`.
 - **Test-PIN-Hinweis** „Entwicklung (Mock): Test-PIN 0000“ steht nur im Dev-Server (`import.meta.env.DEV`), nicht im Build (geprüft).

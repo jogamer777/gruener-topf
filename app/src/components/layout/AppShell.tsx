@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import BackButton from '../ui/BackButton'
 import PageTitle, { type PageTitleSize } from '../ui/PageTitle'
-import LiveIsland from './LiveIsland'
+import DemoBadge from './DemoBadge'
 import TabBar from './TabBar'
 
 /** Abstand Titel unter dem Zurück-Button je Titelgröße (pixelgenau gegen die Figma-Screens gemessen). */
@@ -26,8 +26,8 @@ export interface AppShellProps {
   titleClassName?: string
   /** Element oben rechts neben dem Titel (Glocke, Zahnrad; Spec: 44 × 44 bei 342/84). */
   action?: ReactNode
-  /** Live-Aktivität oben (Standard an; aus im Onboarding und Intro). */
-  liveIsland?: boolean
+  /** Kopfbereich oben: Abstand für Titel/Zurück und Demo-Hinweis (Standard an; aus im Onboarding und Intro). */
+  header?: boolean
   /** Tab-Leiste unten (Standard an; aus im Onboarding und Intro). */
   tabBar?: boolean
   /** Seitenfläche: `bg` = Übersichten, `card` = Detailseiten und Onboarding (Spec 2.2). */
@@ -36,8 +36,8 @@ export interface AppShellProps {
 }
 
 /**
- * Seitenrahmen (docs/design-gap.md 5.0): max. 402 px breit und zentriert, oben die fixierte
- * Live-Aktivität, scrollender Inhalt mit 99 px Platz unten, unten die fixierte Tab-Leiste.
+ * Seitenrahmen (docs/design-gap.md 5.0): max. 402 px breit und zentriert, oben ggf. der Demo-Hinweis,
+ * scrollender Inhalt mit 99 px Platz unten, unten die fixierte Tab-Leiste.
  * Seitenränder der Karten (17 px) setzt die Seite selbst: `<div className="px-[17px]">`.
  */
 export default function AppShell({
@@ -47,17 +47,18 @@ export default function AppShell({
   titleSize,
   titleClassName,
   action,
-  liveIsland = true,
+  header = true,
   tabBar = true,
   tone = 'bg',
   className,
 }: AppShellProps) {
-  // Kopfbereich unter der Insel (Insel: y 11–51): Zurück-Button ab y 52, sonst Titel ab y 80.
-  const topPad = liveIsland ? (back ? 'pt-[52px]' : 'pt-[83px]') : 'pt-0'
+  // Live-Insel entfernt (Entscheidung 2026-12-15): der Kopf rückt um ihren Platz (y 0–51) nach oben.
+  // Zurück-Button ab y 12, sonst Titel ab y 32; dazu die Statusleiste, falls die App im Vollbild läuft.
+  const topPad = header ? (back ? 'pt-[calc(env(safe-area-inset-top)+12px)]' : 'pt-[calc(env(safe-area-inset-top)+32px)]') : 'pt-0'
   return (
     <div className={cn('min-h-dvh', tone === 'card' ? 'bg-card' : 'bg-bg')}>
       <div className="relative mx-auto min-h-dvh max-w-[402px]">
-        {liveIsland && <LiveIsland />}
+        {header && <DemoBadge />}
         <main className={cn('relative min-h-dvh', tabBar && 'pb-[99px]', topPad, className)}>
           {back && <BackButton to={typeof back === 'string' ? back : undefined} className="ml-[17px]" />}
           {title && (
@@ -65,7 +66,7 @@ export default function AppShell({
               {title}
             </PageTitle>
           )}
-          {action && <div className="absolute top-[84px] right-4 z-10 flex size-11 items-center justify-center">{action}</div>}
+          {action && <div className="absolute top-[calc(env(safe-area-inset-top)+33px)] right-4 z-10 flex size-11 items-center justify-center">{action}</div>}
           {children}
         </main>
         {tabBar && <TabBar />}

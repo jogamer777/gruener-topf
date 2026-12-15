@@ -200,6 +200,8 @@ Spur 349 × 75 (Radius 20, Füllung `--bg`), darin Auswahl-Pille 174 × 65 (Radi
 - Tippen → `259:1344` (Dissolve 0,22 s). Animation siehe 3.3.
 
 ### 2.7 Live-Aktivität („Dynamic Island“, Component Set `2013:489`)
+
+> **Bewusste Abweichung (2026-12-15): in der App entfernt.** Im Browser und als Home-Bildschirm-Web-App lässt sich die Insel nicht zuverlässig auf die echte Dynamic Island legen (Safari-Leisten, Statusleiste). Der Kopfbereich rückt um ihren Platz (y 0–51) nach oben: Titel ab y 32, Zurück-Button ab y 12 (plus `env(safe-area-inset-top)`). Der Hinweis „Demo-Modus aktiv“ sitzt jetzt allein oben mittig (`components/layout/DemoBadge.tsx`). Die Spezifikation unten bleibt als Referenz.
 Immer oben fixiert (11, 11). Tippen wechselt Kompakt ↔ Groß (Smart Animate 0,35 s); **Groß** klappt nach **4 s** automatisch zurück.
 
 | Zustand | Kompakt (380 × 40, Insel 240 × 40, Radius 19,75) | Groß (380 × 132, Radius 40) |

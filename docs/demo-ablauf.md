@@ -40,7 +40,7 @@ Vorbereitung und Vorführung im **selben Browser und Tab** machen: Die Admin-Anm
    1. Regulation → Zahnrad („Einstellungen (Demo)“) → Zeile „Admin-Modus“.
    2. PIN eingeben, Haken-Taste drücken. Das Panel `/admin/panel` öffnet sich.
    3. Uhrzeit prüfen: Unter „Werte simulieren“ steht bei „Uhrzeit des Topfs“ die echte Zeit (die App sendet die Handy-Uhrzeit selbst). Steht dort „nicht gesetzt“: Karte „Topf“ → „Uhrzeit“.
-   4. „Tank Warnung“ tippen: Banner erscheint, Chip „Demo-Modus aktiv“ unter der Live-Aktivität, Ring am Topf gelb.
+   4. „Tank Warnung“ tippen: Banner erscheint, Chip „Demo-Modus aktiv“ oben, Ring am Topf gelb.
    5. „Alles echt“ tippen. Der Knopf ist nur aktiv, solange etwas simuliert wird. Die Statuskarte zeigt danach „Alle Werte echt“.
 5. **Automatik bedenken:** Ohne Simulation gießt der Topf selbst, sobald der Sensor trockene Erde misst (auch wenn er in der Luft steckt). Sensor in feuchte Erde stecken oder unter Regulation → Bewässerung „Automatisch gießen“ ausschalten. Achtung: „Einrichtung abschließen“ im Onboarding schaltet die Automatik wieder ein.
 6. **Nicht gießen zum Testen**, oder nur einmal: Probe-Gießen zieht vom Gießbudget ab (siehe Notfälle).
@@ -84,7 +84,6 @@ Der Ladebalken füllt sich bis zum aktuellen Health-Wert der Pflanze, danach geh
 - **Wassertank:** berechnet aus der Pumpzeit, „noch X Gießvorgänge“.
 - **Lichtzyklus:** täglicher Lichtplan der Leuchtstäbe.
 - **Gerätetemperatur (Demo):** Chip-Temperatur, kein Raumklima. Ehrlich so ansagen.
-- **Live-Aktivität** oben: antippen zeigt die Kurzinfos.
 
 ### 3.4 Regulation
 
@@ -108,7 +107,7 @@ Empfohlene Reihenfolge:
 
 | Schritt | Knopf | Was das Publikum sieht |
 | --- | --- | --- |
-| 1 | **Tank Warnung** | Banner „Wassertank fast leer“, Tank 25 %, Live-Aktivität warnt, Ring gelb pulsierend |
+| 1 | **Tank Warnung** | Banner „Wassertank fast leer“, Tank 25 %, Ring gelb pulsierend |
 | 2 | **Pflanze kritisch** | Banner „Pflanze kritisch“, Healthbar 20 %, Ring orange, schneller pulsierend |
 | 3 | **Alles stabil** | Banner „Pflanze wieder stabil“, Healthbar 90 %, Tank 75 %, Ring grün |
 | 4 | **Sensor offline** | Banner „Bodensensor offline“, Bodenfeuchte ohne Messwert, Ring violett pulsierend |
@@ -123,7 +122,7 @@ Gut zu wissen:
 - Nach dem Auslösen zurück zum Monitoring gehen, damit das Publikum die geänderten Werte sieht. Das Banner erscheint auf jeder Seite (außer im Onboarding); Tippen darauf führt zur passenden Detailseite.
 - Ein zweites Handy im Topf-WLAN (z. B. beim Publikum) zeigt dieselben Banner. Das wirkt gut, belegt aber einen der höchstens 4 Plätze im Hotspot.
 - Tank-Banner erscheinen nur, wenn auf der Seite „Füllstand Wassertank“ die Mitteilungen eingeschaltet sind (Standard: an).
-- Solange etwas simuliert wird, steht überall unter der Live-Aktivität der Chip **„Demo-Modus aktiv“**. Tippen darauf öffnet das Panel. Auch nach „Alles stabil“ bleibt der Chip an, das ist richtig: Die Werte sind weiter simuliert.
+- Solange etwas simuliert wird, steht überall oben der Chip **„Demo-Modus aktiv“**. Tippen darauf öffnet das Panel. Auch nach „Alles stabil“ bleibt der Chip an, das ist richtig: Die Werte sind weiter simuliert.
 - Soll das Publikum den Chip nicht sehen: in der Statuskarte des Panels **„Demo-Hinweis ausblenden“** einschalten. Das gilt für **alle** Handys und bleibt am Topf gespeichert (auch nach Neustart). Zurück ins Panel dann über Regulation → Zahnrad → „Admin-Modus“. Nach der Vorführung wieder ausschalten.
 - Karte „Topf“ zeigt **„Ring am Topf: …“**: was der LED-Ring gerade anzeigt. So sieht man auch ohne Blick auf den Topf, ob ein Ereignis angekommen ist. Der Schalter **„Ring pulsiert bei ‚alles gut‘“** macht das grüne Atmen ruhig (Warnfarben pulsieren weiter).
 - Im Demo-Modus **gießt die Automatik nicht** (Sicherheitsregel). Manuelles Gießen bleibt mit allen Grenzen möglich.
@@ -132,13 +131,13 @@ Gut zu wissen:
 
 ### Vollbild auf dem iPhone (empfohlen)
 
-Safari kann Webseiten nicht im Vollbild zeigen. Die App lässt sich aber als Web-App auf den Home-Bildschirm legen und startet dann **ohne Safari-Leisten**. Die Live-Insel liegt dann wie im Figma genau auf der echten Dynamic Island, und die Tab-Leiste rückt über den Home-Balken.
+Safari kann Webseiten nicht im Vollbild zeigen. Die App lässt sich aber als Web-App auf den Home-Bildschirm legen und startet dann **ohne Safari-Leisten**. Die Tab-Leiste rückt dann über den Home-Balken, die Statusleiste (Uhrzeit, Akku) bleibt normal lesbar.
 
 1. Mit dem WLAN „Gruener-Topf“ verbinden und in **Safari** `http://192.168.4.1` öffnen (nicht im Anmelde-Fenster, das nach dem Verbinden aufgeht).
 2. Teilen-Symbol → **„Zum Home-Bildschirm“** → „Als Web-App öffnen“ an lassen → Hinzufügen.
 3. Ab jetzt die App über das Icon „Grüner Topf“ starten (das WLAN des Topfs muss verbunden sein).
 
-Hinweise: Die Web-App hat einen **eigenen Speicher**, getrennt von Safari: Einrichtung, Admin-Anmeldung und Mitteilungsliste beginnen dort neu. Die Statusleiste (Uhrzeit, Akku) ist dort weiß auf hellem Hintergrund und daher schwer lesbar (Vorgabe von iOS für Vollbild-Web-Apps).
+Hinweise: Die Web-App hat einen **eigenen Speicher**, getrennt von Safari: Einrichtung, Admin-Anmeldung und Mitteilungsliste beginnen dort neu. 
 
 ### Pumpe
 

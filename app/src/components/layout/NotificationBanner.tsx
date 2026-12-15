@@ -42,7 +42,7 @@ export default function NotificationBanner() {
   if (!event) return null
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[58px] z-[55] mx-auto max-w-[402px] px-[11px]">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+8px)] z-[55] mx-auto max-w-[402px] px-[11px]">
       <button
         type="button"
         onClick={() => {
