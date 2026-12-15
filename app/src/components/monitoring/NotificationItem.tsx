@@ -47,7 +47,7 @@ export default function NotificationItem({ event, time }: NotificationItemProps)
         <span className="block truncate text-[16px] font-bold leading-[22px]">{event.title}</span>
         <span className="block truncate text-[14px] font-medium leading-5 text-primary">{event.text}</span>
       </span>
-      <span className="self-start pt-[14px] text-[13px] font-medium leading-none text-muted">{time}</span>
+      <span className="self-start pt-[18px] text-[13px] font-medium leading-none text-muted">{time}</span>
     </Link>
   )
 }

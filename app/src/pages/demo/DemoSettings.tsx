@@ -30,9 +30,10 @@ export default function DemoSettings() {
       <p className="m-0 mt-[2px] px-[27px] text-[15px] font-medium text-primary">Nur für die Demo, nicht Teil der App</p>
       <div className="mt-[17px] flex flex-col gap-[13px] px-[17px]">
         <Card padding="none" className="px-5 py-[18px]">
-          <h2 className="m-0 mb-[14px] text-[20px] font-bold text-ink">Demo-Funktionen</h2>
+          <h2 className="m-0 mb-[14px] text-[18px] font-bold text-ink">Demo-Funktionen</h2>
           <SettingRow
             size="md"
+            plain
             title="Sprühnebel"
             chip={<Chip>{LABELS.demo}</Chip>}
             subtitle="Zeigt den Schalter in der Bewässerung, ohne Wirkung am Topf"
@@ -44,6 +45,7 @@ export default function DemoSettings() {
         <Card padding="none" className="px-5 py-[18px]">
           <SettingRow
             size="md"
+            plain
             to="/admin"
             title="Admin-Modus"
             subtitle="Werte und Ereignisse für die Vorführung simulieren (PIN)"
@@ -52,11 +54,11 @@ export default function DemoSettings() {
         </Card>
 
         <Card padding="none" className="px-5 py-[18px]">
-          <h2 className="m-0 mb-[6px] text-[20px] font-bold text-ink">Demo starten bei …</h2>
+          <h2 className="m-0 mb-[6px] text-[18px] font-bold text-ink">Demo starten bei …</h2>
           <ul className="m-0 flex list-none flex-col p-0">
             {JUMPS.map((jump) => (
               <li key={jump.to}>
-                <SettingRow size="md" to={jump.to} title={jump.title} className="min-h-[50px]" />
+                <SettingRow size="md" plain to={jump.to} title={jump.title} className="min-h-[50px]" />
               </li>
             ))}
           </ul>

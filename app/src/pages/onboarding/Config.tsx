@@ -73,17 +73,17 @@ export default function Config() {
         <section aria-label="Lichtzeiten" className="mt-[19px] flex h-24 items-center justify-between rounded-card bg-bg px-5">
           <div>
             <h2 className="m-0 text-[18px] leading-[22px] font-bold text-ink">Lichtzeiten</h2>
-            <p className="m-0 mt-1 text-[26px] leading-[32px] font-bold tracking-[-0.03em] whitespace-nowrap text-ink">
+            <p className="m-0 mt-1 text-[26px] leading-[32px] font-bold whitespace-nowrap text-ink">
               {formatClock(LIGHT_FROM_MIN)} – {formatClock(LIGHT_TO_MIN)}
             </p>
           </div>
-          <p className="m-0 text-right text-[13px] whitespace-pre-line leading-4 font-medium text-primary">
+          <p className="m-0 mb-[17px] self-end text-right text-[13px] whitespace-pre-line leading-4 font-medium text-primary">
             {'passend für\n'}
             {plant}
           </p>
         </section>
 
-        <p className="m-0 mt-4 pl-[2px] text-[14px] leading-[18px] font-medium text-primary">
+        <p className="m-0 mt-4 text-[14px] leading-[18px] font-medium text-primary">
           Du kannst das später jederzeit in Regulation ändern.
         </p>
 

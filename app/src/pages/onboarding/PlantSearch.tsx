@@ -1,4 +1,3 @@
-import { Hourglass } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import OnboardingFrame from '../../components/onboarding/OnboardingFrame'
@@ -14,6 +13,16 @@ const AUTO_NEXT_MS = 1000
  * Onboarding 2 von 3 · „Finde die Pflanze“ (Figma `259:26`, `259:42`). Suchfeld mit den drei Pflanzen
  * aus dem Design (Demo-Liste); die Wahl wird in `localStorage` gemerkt (`lib/onboarding.ts`).
  */
+/** Sanduhr nach Figma (`259:26`): zwei Halbkreise Ø 32, Strich 2,5, die sich in der Mitte berühren; dreht sich. */
+function HourglassIcon() {
+  return (
+    <svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" aria-hidden="true" className="animate-hourglass text-ink">
+      <path d="M1.25 1.25H32.75A15.75 15.75 0 0 1 1.25 1.25Z" />
+      <path d="M1.25 32.75H32.75A15.75 15.75 0 0 0 1.25 32.75Z" />
+    </svg>
+  )
+}
+
 export default function PlantSearch() {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
@@ -83,7 +92,7 @@ export default function PlantSearch() {
         label="Wartet..."
         variant="outline"
         ready={false}
-        icon={<Hourglass aria-hidden="true" size={34} strokeWidth={1.8} className="animate-hourglass text-ink" />}
+        icon={<HourglassIcon />}
         className="mt-auto mb-[134px]"
       />
     </OnboardingFrame>

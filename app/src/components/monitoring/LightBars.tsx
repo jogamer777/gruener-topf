@@ -27,13 +27,16 @@ export default function LightBars({ light, variant, today, className }: LightBar
         {WEEKDAYS_SHORT.map((day) => (
           <div
             key={day}
-            className={cn('relative min-w-0 overflow-hidden', detail ? 'flex-1 rounded-[8px]' : 'w-[28px] rounded-[7px]')}
+            className={cn('relative min-w-0 overflow-hidden', detail ? 'flex-1 rounded-[4px]' : 'w-[28px] rounded-[7px]')}
             style={{ backgroundColor: plan ? 'var(--dark-phase)' : 'var(--grey-track)' }}
             aria-hidden="true"
           >
             {plan && (
               <div
-                className="absolute inset-x-0 bottom-0 flex items-center justify-center rounded-[8px] bg-light-phase text-[16px] font-semibold text-[#2A2C3A]"
+                className={cn(
+                  'absolute inset-x-0 bottom-0 flex items-center justify-center bg-light-phase text-[16px] font-semibold text-[#2A2C3A]',
+                  detail ? 'rounded-[4px]' : 'rounded-[8px]',
+                )}
                 style={{ height: `${lightShare * 100}%` }}
               >
                 {detail && formatHours(plan.lightMin / 60)}
@@ -53,7 +56,7 @@ export default function LightBars({ light, variant, today, className }: LightBar
       {detail && (
         <div className="mt-[8px] flex gap-[5px]" aria-hidden="true">
           {WEEKDAYS_SHORT.map((day, i) => (
-            <span key={day} className={cn('flex-1 text-center text-[15px] text-ink', i === today ? 'font-bold' : 'font-medium')}>
+            <span key={day} className={cn('flex-1 text-center text-[15px] text-[#302F2E]', i === today ? 'font-bold' : 'font-medium')}>
               {day}
             </span>
           ))}

@@ -43,11 +43,11 @@ export default function Humidity() {
   return (
     <AppShell back tone="card" title={LABELS.moisture.title} titleSize="inter">
       <DetailOfflineBanner />
-      <p className="m-0 px-[27px] text-[16px] leading-5 font-medium text-primary">
+      <p className="m-0 mt-[10px] px-[27px] text-[16px] leading-5 font-medium text-primary">
         Ideal: {band.min}–{band.max} % (ab der Gießschwelle)
       </p>
 
-      <div className="relative mt-[22px] h-[430px]">
+      <div className="relative mt-[31px] h-[430px]">
         <TubeGauge
           className="absolute top-0 left-[145px] h-[430px] w-[105px]"
           radius="lg"
@@ -60,10 +60,10 @@ export default function Humidity() {
             />
           }
         />
-        <span className="absolute top-[3px] right-[290px] text-[13px] leading-none font-medium text-primary">100 %</span>
-        <span className="absolute bottom-[3px] right-[290px] text-[13px] leading-none font-medium text-primary">0 %</span>
+        <span className="absolute top-[3px] right-[269px] text-[13px] leading-none font-medium text-primary">100 %</span>
+        <span className="absolute bottom-[3px] right-[269px] text-[13px] leading-none font-medium text-primary">0 %</span>
         <span
-          className="absolute right-[290px] -translate-y-1/2 text-[14px] leading-none font-bold text-primary"
+          className="absolute right-[269px] -translate-y-1/2 text-[14px] leading-none font-bold text-primary"
           style={{ top: `${100 - (band.min + band.max) / 2}%` }}
         >
           Ideal
@@ -76,9 +76,9 @@ export default function Humidity() {
         </span>
       </div>
 
-      <p className="m-0 mt-[10px] min-h-10 px-[27px] text-[15px] leading-5 font-medium text-primary">{hint}</p>
+      <p className="m-0 mt-[12px] min-h-10 px-[27px] text-[15px] leading-5 font-medium text-primary">{hint}</p>
 
-      <div className="mt-[30px] px-[26px]">
+      <div className="mt-[51px] px-[26px]">
         <WideButton to="/regulation/moisture">{LABELS.moisture.controlButton}</WideButton>
       </div>
 

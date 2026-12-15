@@ -20,7 +20,7 @@ export default function Done() {
 
   return (
     <OnboardingFrame tone="card" skip={false} backdrop={<Pattern tone="hell" />}>
-      <OnboardingTitle size="splash" tracking="-0.045em" className="relative mt-[561px] pl-8">
+      <OnboardingTitle size="splash" tracking="-0.06em" className="relative mt-[561px] pl-8 leading-[76px]">
         {'Dein Topf\nist bereit'}
       </OnboardingTitle>
     </OnboardingFrame>

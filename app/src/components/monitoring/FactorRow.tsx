@@ -15,7 +15,7 @@ export default function FactorRow({ label, score, to, chip }: FactorRowProps) {
   const low = score < 40
   return (
     <Link to={to} className="flex h-[42px] items-center gap-3 text-ink no-underline">
-      <span className="flex w-[118px] shrink-0 flex-col items-start justify-center gap-[2px] text-[15px] font-medium leading-none">
+      <span className="flex w-[128px] shrink-0 flex-col items-start justify-center gap-[2px] text-[15px] font-medium leading-none">
         <span className="max-w-full truncate">{label}</span>
         {chip && <Chip className="h-[19px]">{chip}</Chip>}
       </span>

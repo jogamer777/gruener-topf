@@ -33,7 +33,7 @@ export default function Notifications() {
 
   return (
     <AppShell back tone="card" title="Mitteilungen" titleSize="inter">
-      <div className="mt-[10px] px-[17px]">
+      <div className="mt-[18px] px-[17px]">
         {events.length === 0 ? (
           <p className="m-0 mt-8 px-[10px] text-[15px] leading-5 font-medium text-primary">
             Noch keine Mitteilungen. Sie erscheinen hier, sobald sich am Topf etwas ändert, zum Beispiel wenn der Wassertank fast leer ist.
@@ -43,8 +43,8 @@ export default function Notifications() {
             const list = events.filter((e) => groupOf(e.at, now) === group)
             if (list.length === 0) return null
             return (
-              <section key={group} className="mb-4">
-                <h2 className="m-0 mb-[10px] text-[15px] leading-5 font-bold text-primary">{group}</h2>
+              <section key={group} className="mb-2">
+                <h2 className="m-0 mb-[7px] text-[15px] leading-5 font-bold text-primary">{group}</h2>
                 <div className="flex flex-col gap-2">
                   {list.map((e) => (
                     <NotificationItem key={e.id} event={e} time={timeLabel(e, group)} />

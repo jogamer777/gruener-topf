@@ -1,12 +1,38 @@
 import { NavLink, useLocation } from 'react-router'
-import { ChartLine, SlidersVertical, Sprout, type LucideIcon } from 'lucide-react'
+import type { ComponentType } from 'react'
+import { ChartLine, SlidersVertical } from 'lucide-react'
 import { LABELS } from '../../lib/labels'
 import { cn } from '../../lib/cn'
 
-const TABS: Array<{ to: string; label: string; Icon: LucideIcon }> = [
+interface TabIconProps {
+  size?: number
+  strokeWidth?: number
+  'aria-hidden'?: 'true'
+}
+
+/** Tab-Icon „Onboarding“: Keimling aus dem Figma (`docs/figma-assets/icon-tab-keimling.svg`), Farbe über `currentColor`. */
+function Keimling({ size = 24, strokeWidth = 1.8, ...rest }: TabIconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...rest}
+    >
+      <path d="M12 21V15M12 15V12M12 15C5 15 3 11 3 5C9 5 12 8 12 12M12 12C12 6 15 3 21 3C21 9 18 12 12 12Z" />
+    </svg>
+  )
+}
+
+const TABS: Array<{ to: string; label: string; Icon: ComponentType<TabIconProps> }> = [
   { to: '/monitoring', label: LABELS.nav.monitoring, Icon: ChartLine },
   { to: '/regulation', label: LABELS.nav.regulation, Icon: SlidersVertical },
-  { to: '/onboarding', label: LABELS.nav.onboarding, Icon: Sprout },
+  { to: '/onboarding', label: LABELS.nav.onboarding, Icon: Keimling },
 ]
 
 /** Seiten ohne eigenen Tab (Demo-Einstellungen, Admin-Modus) hängen am Tab Regulation (Entscheidung P1). */

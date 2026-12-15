@@ -39,7 +39,7 @@ export default function LightCycle() {
       <DetailOfflineBanner />
       <div className="mt-[46px] px-[40px]">
         <LightBars light={light} variant="detail" today={today} />
-        <div className="mt-[25px] flex flex-col items-center gap-[5px]">
+        <div className="mt-[10px] flex flex-col items-center gap-[5px]">
           <div className="flex items-center gap-4">
             <LegendDot color="#FFE88B" label={LABELS.light.phase} />
             <LegendDot color="var(--dark-phase)" label="Dunkelphase" />

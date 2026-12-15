@@ -25,6 +25,8 @@ export default function WaterButton({ phase, progress = 0, onClick, disabled, la
   const circumference = 2 * Math.PI * RADIUS
   const arc = phase === 'done' ? 1 : phase === 'running' ? Math.min(1, Math.max(0.02, progress)) : 0
   const arcColor = phase === 'done' ? 'var(--secondary)' : 'var(--humidity)'
+  // Im Fertig-Zustand ist der Kreis wegen der Gießsperre gesperrt, soll aber kräftig grün bleiben (Figma 2016:679)
+  const dimmed = disabled && phase !== 'done'
   return (
     <button
       type="button"
@@ -33,7 +35,8 @@ export default function WaterButton({ phase, progress = 0, onClick, disabled, la
       aria-label={label}
       className={cn(
         'relative mx-auto block size-[190px] shrink-0 rounded-full border-0 bg-transparent p-0 transition-opacity duration-(--duration-base) ease-ui',
-        disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer active:scale-[0.98]',
+        disabled ? 'cursor-not-allowed' : 'cursor-pointer active:scale-[0.98]',
+        dimmed && 'opacity-50',
       )}
     >
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
@@ -51,7 +54,8 @@ export default function WaterButton({ phase, progress = 0, onClick, disabled, la
             className="transition-[stroke-dasharray] duration-(--duration-xslow) ease-linear"
           />
         )}
-        {phase === 'idle' && <line x1={SIZE / 2} y1={0} x2={SIZE / 2} y2={STROKE} stroke="var(--humidity)" strokeWidth={2} opacity={0.6} />}
+        {/* Start-Markierung bei 12 Uhr: das SVG ist um -90° gedreht, darum hier bei 3 Uhr gezeichnet */}
+        {phase === 'idle' && <line x1={SIZE - STROKE} y1={SIZE / 2} x2={SIZE} y2={SIZE / 2} stroke="var(--humidity)" strokeWidth={2} opacity={0.6} />}
       </svg>
       <span
         className={cn(

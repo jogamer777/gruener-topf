@@ -62,22 +62,25 @@ export default function Healthbar() {
 
       <div className="mx-auto mt-[65px] w-[min(339px,84.3%)]">
         <RingGauge value={state?.health ?? 0} tone={status} drawn={phase >= 1 && state !== null} durationMs={RING_MS}>
-          <span
-            className={cn(
-              'text-[70px] leading-none font-bold tracking-[-0.04em] transition-opacity duration-(--duration-base) ease-ui',
-              phase >= 1 ? 'opacity-100' : 'opacity-0',
-            )}
-          >
-            {state ? `${Math.round(state.health)}%` : '–'}
-          </span>
-          <span
-            className={cn(
-              'mt-1 text-[18px] leading-[22px] font-bold text-primary transition-opacity duration-(--duration-base) ease-ui',
-              phase >= 1 ? 'opacity-100' : 'opacity-0',
-            )}
-          >
-            {trendText(trend)}
-          </span>
+          {/* Nur die Zahl wird im Ring zentriert (Figma), der Trend hängt darunter */}
+          <div className="relative">
+            <span
+              className={cn(
+                'block text-[74px] leading-none font-bold tracking-[-0.04em] transition-opacity duration-(--duration-base) ease-ui',
+                phase >= 1 ? 'opacity-100' : 'opacity-0',
+              )}
+            >
+              {state ? `${Math.round(state.health)}%` : '–'}
+            </span>
+            <span
+              className={cn(
+                'absolute top-full left-1/2 mt-1 -translate-x-1/2 text-[18px] leading-[22px] font-bold whitespace-nowrap text-primary transition-opacity duration-(--duration-base) ease-ui',
+                phase >= 1 ? 'opacity-100' : 'opacity-0',
+              )}
+            >
+              {trendText(trend)}
+            </span>
+          </div>
         </RingGauge>
       </div>
 

@@ -26,10 +26,10 @@ const TONES: Record<ChipTone, string> = {
 
 const SIZES = {
   mint: 'h-[23px] rounded-chip px-[10px] text-[12px]',
-  danger: 'h-9 rounded-btn px-4 text-[17px]',
+  danger: 'h-9 rounded-[8px] px-2 text-[20px]',
   statusSm: 'h-[42px] min-w-[129px] rounded-[22px] px-5 text-[20px]',
   statusMd: 'h-[48px] min-w-[150px] rounded-[24px] px-6 text-[26px]',
-  statusLg: 'h-[57px] min-w-[176px] rounded-[28px] px-8 text-[33px]',
+  statusLg: 'h-[57px] min-w-[176px] rounded-[28px] px-6 text-[33px]',
 } as const
 
 /** Chip / Status-Pille (Spec 2.9, 2.8). */

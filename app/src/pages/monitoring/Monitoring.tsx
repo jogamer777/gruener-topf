@@ -9,6 +9,7 @@ import TubeGauge from '../../components/monitoring/TubeGauge'
 import Chip from '../../components/ui/Chip'
 import { useNow } from '../../hooks/monitoringNow'
 import { useDeviceState } from '../../hooks/useDeviceState'
+import { cn } from '../../lib/cn'
 import { useHasUnread } from '../../lib/events'
 import { healthStatus, isTankLow } from '../../lib/health'
 import { LABELS, SHY } from '../../lib/labels'
@@ -56,11 +57,14 @@ export default function Monitoring() {
         <MetricCard to="/monitoring/healthbar" label={LABELS.health.title} disabled={dim}>
           <div className="flex items-start pt-[18px] pl-8">
             <RingGauge value={health} tone={status} className="w-[131px] shrink-0">
-              <span className="text-metric font-bold tracking-[-0.02em]">{state ? `${Math.round(health)}%` : '–'}</span>
+              {/* „100%“ (drei Ziffern) etwas kleiner, damit die Zahl im Ring Luft behält */}
+              <span className={cn('font-bold tracking-[-0.02em]', Math.round(health) >= 100 ? 'text-[30px] leading-none' : 'text-metric')}>
+                {state ? `${Math.round(health)}%` : '–'}
+              </span>
             </RingGauge>
             <div className="ml-[31px] min-w-0 pt-[19px]">
               <h2 className="m-0 text-card-title font-bold tracking-[-0.01em]">{LABELS.health.title}</h2>
-              <Chip tone={status} className="mt-[17px]">
+              <Chip tone={status} className="mt-[8px]">
                 {statusWord(status)}
               </Chip>
             </div>

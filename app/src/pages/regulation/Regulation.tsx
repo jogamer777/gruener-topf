@@ -27,6 +27,7 @@ export default function Regulation() {
   return (
     <AppShell
       title="Regulation"
+      titleClassName="mt-[-13px]"
       action={
         <Link to="/demo" aria-label="Einstellungen (Demo)" className="flex size-11 items-center justify-center text-ink">
           <Settings size={28} strokeWidth={2.3} aria-hidden="true" />
@@ -36,7 +37,7 @@ export default function Regulation() {
       <div className="px-[17px]">
         <TodayCard />
 
-        <div className="mt-[13px] flex flex-col gap-[13px]">
+        <div className="mt-[13px] flex flex-col gap-[18px]">
           {KEYS.map((key) => (
             <SettingCard key={key} settingKey={key} locked={locked} onChange={(value) => setSetting(key, { value })} />
           ))}
@@ -52,10 +53,10 @@ function TodayCard() {
   const { state } = useDeviceState()
   const days = state ? tankDaysLeft(state.tankMl) : 0
   return (
-    <div className="mt-[-2px] flex h-[103px] flex-col rounded-card bg-secondary px-5 pt-4 text-white">
+    <div className="mt-[11px] flex h-[103px] flex-col rounded-card bg-secondary px-5 pt-4 text-white">
       <p className="m-0 text-[15px] leading-none font-bold">Heute</p>
       <div className="mt-[10px] flex gap-4">
-        <Link to="/monitoring/light" className="block w-[172px] text-white no-underline">
+        <Link to="/monitoring/light" className="block w-[156px] text-white no-underline">
           <span className="block text-[20px] leading-tight font-bold">{state ? formatLightRange(state.light) : '–'}</span>
           <span className="mt-[2px] block text-[14px] font-medium text-white/85">{LABELS.light.phase}</span>
         </Link>
@@ -95,7 +96,7 @@ function SettingCard({ settingKey, locked, onChange }: SettingCardProps) {
   }
 
   return (
-    <Card padding="none" className="relative px-[15px] pt-[16px] pb-[10px]">
+    <Card padding="none" className="relative min-h-[166px] px-[15px] pt-[16px] pb-[1px]">
       <Link
         to={`/regulation/${settingKey}`}
         aria-label={`${SETTING_TITLES[settingKey]} öffnen`}

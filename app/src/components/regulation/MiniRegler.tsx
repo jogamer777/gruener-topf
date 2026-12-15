@@ -47,7 +47,8 @@ export default function MiniRegler({ kind, value, onChange, disabled, title, sub
           trackProps={trackProps}
         />
       </div>
-      <p className="m-0 mt-[8px] text-[15px] font-bold text-primary">{subtitle}</p>
+      {/* Licht: Spur liegt 2 px tiefer (Sonnenzeile), der Untertitel bleibt auf gleicher Höhe wie bei +/- (Figma 259:715) */}
+      <p className={cn('m-0 text-[15px] font-bold text-primary', kind === 'light' ? 'mt-[6px]' : 'mt-[8px]')}>{subtitle}</p>
     </div>
   )
 }

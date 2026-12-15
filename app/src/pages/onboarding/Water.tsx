@@ -125,7 +125,7 @@ export default function Water() {
             <p
               className={cn(
                 'relative m-0 flex h-[57px] items-center justify-center text-[25px] leading-[1.1] font-bold tracking-[-0.06em] transition-colors duration-(--duration-base) ease-ui',
-                i > step ? 'text-ink/25' : 'text-ink',
+                i > step ? 'text-ink/30' : 'text-ink', // Figma #A29D92 = Schwarz 30 %
               )}
             >
               {label}
@@ -141,7 +141,7 @@ export default function Water() {
           finished ? 'opacity-100' : 'pointer-events-none opacity-0',
         )}
       >
-        <Button variant="pill" onClick={() => navigate('/onboarding/config')} disabled={!finished} className="max-w-[298px]">
+        <Button variant="pill" onClick={() => navigate('/onboarding/config')} disabled={!finished} className="max-w-[298px] tracking-[-0.06em]">
           Einrichtung beenden
         </Button>
       </div>

@@ -36,7 +36,7 @@ export default function ProgressBarButton({ label, ready = true, onClick, varian
         className={cn(
           'text-action font-bold tracking-[-0.065em] whitespace-nowrap transition-colors duration-(--duration-slow) ease-ui',
           variant === 'outline' ? '-ml-[11px]' : 'ml-[14px]',
-          ready || variant === 'outline' ? 'text-ink' : 'text-ink-50',
+          ready || variant === 'outline' ? 'text-ink' : 'text-ink/35', // Figma: Schwarz 35 %
         )}
       >
         {label}

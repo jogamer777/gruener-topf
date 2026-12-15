@@ -53,7 +53,7 @@ Reihenfolge: erst F und E0 mergen, dann AD-FW, danach AD-UI (+ Einstieg über E2
 
 ## Phase 3
 - [x] **P1 Polish** (Branch `agent/p1-polish` + Supervisor): Mitteilungen app-weit, Offline-Banner auf Detailseiten, Tab Regulation aktiv auf `/demo`/`/admin*`, Altteile entfernt (`MainLayout`, `ui/circles`, `Placeholder`, `shapes.webp`, alte SVGs)
-- [~] **G QA:** Lint/Typecheck/Build/Host-Tests und Admin-Oberfläche erledigt (`docs/qa.md`). Offen: Vergleich aller Seiten mit `docs/figma-screens/` bei 390 px, Firmware-Compile (auf dem letzten Rechner fehlte `arduino-cli`), echte Handys im Hotspot
+- [~] **G QA:** Lint/Typecheck/Build/Host-Tests, Admin-Oberfläche und Figma-Vergleich aller 44 Screens erledigt (`docs/qa.md` 3a, A-Befunde behoben bis auf das unscharfe Bauhaus-Muster). Offen: Bauhaus-Muster neu exportieren, C-Entscheidungen aus `docs/qa.md` 3a, Firmware-Compile (auf dem letzten Rechner fehlte `arduino-cli`), echte Handys im Hotspot
 - [~] **H Doku:** `docs/demo-ablauf.md`, README, `docs/qa.md` erledigt; `HANDOVER.md` laufend gepflegt
 
 ## Phase 4 – Supervisor

@@ -56,8 +56,8 @@ export default function Watering() {
 
   return (
     <AppShell back="/regulation" tone="card" title={LABELS.watering.title} titleSize="interLg">
-      <div className="mt-[14px] flex flex-col gap-3 px-[17px]">
-        <Card tone="bg" padding="none" className="px-5 pt-[15px] pb-[19px]">
+      <div className="mt-[22px] flex flex-col gap-3 px-[17px]">
+        <Card tone="bg" padding="none" className="px-5 pt-[18px] pb-[15px]">
           <WaterButton
             phase={phase}
             progress={w.progress}
@@ -65,7 +65,7 @@ export default function Watering() {
             onClick={onCircle}
             label={phase === 'running' ? 'Pumpe stoppen' : LABELS.watering.button}
           />
-          <p className="m-0 mt-[13px] text-center text-[22px] leading-tight font-bold text-ink">{title}</p>
+          <p className="m-0 mt-[9px] text-center text-[22px] leading-tight font-bold text-ink">{title}</p>
           {lines.map((line, i) => (
             <p key={line} className={`m-0 text-center text-[15px] font-medium text-primary ${i === 0 ? 'mt-[5px]' : 'mt-[2px] text-[13px]'}`}>
               {line}
@@ -78,7 +78,7 @@ export default function Watering() {
           )}
         </Card>
 
-        <Card tone="bg" padding="none" className="px-5 py-[18px]">
+        <Card tone="bg" padding="none" className="flex h-[88px] flex-col justify-center px-5">
           <SettingRow
             title="Sprühnebel"
             chip={<Chip>{LABELS.demo}</Chip>}
@@ -88,7 +88,7 @@ export default function Watering() {
           />
         </Card>
 
-        <Card tone="bg" padding="none" className="px-5 py-[18px]">
+        <Card tone="bg" padding="none" className="flex h-[88px] flex-col justify-center px-5">
           <SettingRow
             title={LABELS.watering.auto}
             subtitle="Gießt, wenn die Erde zu trocken ist"
@@ -98,7 +98,7 @@ export default function Watering() {
           />
         </Card>
 
-        <Card tone="bg" padding="none" className="px-5 py-[18px]">
+        <Card tone="bg" padding="none" className="flex h-[88px] flex-col justify-center px-5">
           <SettingRow
             to="/monitoring/tank"
             title={`${LABELS.tank.short} · ${state ? formatLiters(state.tankMl) : '–'}`}

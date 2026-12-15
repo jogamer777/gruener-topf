@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import AppShell from '../../../components/layout/AppShell'
 import Chip from '../../../components/ui/Chip'
+import { cn } from '../../../lib/cn'
 import Toggle from '../../../components/ui/Toggle'
 import LightSwitch from '../../../components/regulation/LightSwitch'
 import ModeSwitch from '../../../components/regulation/ModeSwitch'
@@ -98,7 +99,17 @@ export default function RegulationDetail({ settingKey }: { settingKey: SettingKe
         className="mt-[41px]"
       />
 
-      <p className="m-0 mt-[24px] px-[33px] text-[22px] leading-[27px] font-bold text-ink">{hint}</p>
+      <p
+        className={cn(
+          'm-0 text-[22px] leading-[27px] font-bold text-ink',
+          // +/-: die Spur liegt 6 px tiefer als die Licht-Spur, der Hinweis bleibt auf seiner Höhe (Figma 259:541)
+          kind === 'light' ? 'mt-[24px]' : 'mt-[18px]',
+          // Rimlight Automatik (Figma 259:434): Einzug 37 px, Umbruch nach „wird“
+          settingKey === 'rimlight' && setting.auto ? 'max-w-[317px] pr-0 pl-[37px]' : 'px-[33px]',
+        )}
+      >
+        {hint}
+      </p>
       {settingKey === 'moisture' && !setting.auto && (
         <p className="m-0 mt-[10px] px-[33px] text-[15px] font-medium text-primary">Im Modus Manuell gießt der Topf nur auf Befehl.</p>
       )}

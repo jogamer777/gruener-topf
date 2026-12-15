@@ -21,10 +21,10 @@ export default function OfflineBanner({ lastSeen, onRetry }: OfflineBannerProps)
         <WifiOff size={24} strokeWidth={1.8} className="text-coral" aria-hidden="true" />
         {LABELS.offline.title}
       </h2>
-      <p className="m-0 mt-2 text-[15px] font-medium leading-5 text-offline-text">
+      <p className="m-0 mt-1 text-[15px] font-medium leading-[18px] text-offline-text">
         {last} {LABELS.offline.hint}
       </p>
-      <Button variant="secondary" onClick={onRetry} className="mt-[14px]">
+      <Button variant="secondary" onClick={onRetry} className="mt-[6px]">
         {LABELS.offline.retry}
       </Button>
     </section>

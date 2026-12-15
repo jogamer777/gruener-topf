@@ -58,9 +58,10 @@ export default function Temperature() {
           {MAX_TEMP}°
         </span>
 
+        {/* Nur die Zahl sitzt mittig auf der Messmarke (Figma), der Demo-Chip hängt darunter */}
         <div className="absolute left-[262px] -translate-y-1/2" style={{ top: `${(1 - fill) * 100}%` }}>
           <p className="m-0 text-[45px] leading-[50px] font-bold tracking-[-0.02em]">{temp === null ? '–' : `${Math.round(temp)}°`}</p>
-          {LABELS.temperature.chip && <Chip className="mt-1">{LABELS.temperature.chip}</Chip>}
+          {LABELS.temperature.chip && <Chip className="absolute top-full left-0 mt-1">{LABELS.temperature.chip}</Chip>}
         </div>
         <span className="sr-only">Skala {TEMP_SCALE.min} bis {TEMP_SCALE.max} Grad, Spanne {range}</span>
       </div>

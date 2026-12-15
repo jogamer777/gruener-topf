@@ -22,6 +22,8 @@ export interface AppShellProps {
   title?: ReactNode
   /** Größe des Titels; Standard: `detail` mit Zurück-Button, sonst `overview`. */
   titleSize?: PageTitleSize
+  /** Zusätzliche Klassen für den Titel (z. B. Feinlage einer einzelnen Seite); Standard: keine. */
+  titleClassName?: string
   /** Element oben rechts neben dem Titel (Glocke, Zahnrad; Spec: 44 × 44 bei 342/84). */
   action?: ReactNode
   /** Live-Aktivität oben (Standard an; aus im Onboarding und Intro). */
@@ -43,6 +45,7 @@ export default function AppShell({
   back,
   title,
   titleSize,
+  titleClassName,
   action,
   liveIsland = true,
   tabBar = true,
@@ -58,7 +61,7 @@ export default function AppShell({
         <main className={cn('relative min-h-dvh', tabBar && 'pb-[99px]', topPad, className)}>
           {back && <BackButton to={typeof back === 'string' ? back : undefined} className="ml-[17px]" />}
           {title && (
-            <PageTitle size={titleSize ?? (back ? 'detail' : 'overview')} className={back ? BACK_TITLE_MARGIN[titleSize ?? 'detail'] : undefined}>
+            <PageTitle size={titleSize ?? (back ? 'detail' : 'overview')} className={cn(back && BACK_TITLE_MARGIN[titleSize ?? 'detail'], titleClassName)}>
               {title}
             </PageTitle>
           )}

@@ -47,7 +47,7 @@ export default function RingGauge({ value, tone, className, drawn = true, durati
           strokeWidth={STROKE}
           strokeDasharray={`${length} ${CIRCUMFERENCE}`}
           transform="rotate(-90 50 50)"
-          style={{ transition: `stroke-dasharray ${durationMs}ms var(--ease-ui, ease-in-out), stroke ${durationMs}ms` }}
+          style={{ transition: `stroke-dasharray ${durationMs}ms var(--ease-ui, ease-in-out)` }}
         />
       </svg>
       {children && <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>}
