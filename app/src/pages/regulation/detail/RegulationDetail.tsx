@@ -49,7 +49,9 @@ export default function RegulationDetail({ settingKey }: { settingKey: SettingKe
 
   const currentValue =
     settingKey === 'moisture' && state
-      ? formatSettingValue('humidity', state.moisturePct, true)
+      ? state.moistureValid === false
+        ? LABELS.moisture.sensorOffline
+        : formatSettingValue('humidity', state.moisturePct, true)
       : settingKey === 'temperature' && state
         ? state.tempC === null
           ? '–'

@@ -23,6 +23,14 @@ export const LABELS = {
   /** Chip für alle reinen Demo-Anzeigen (Spec: --mint-Chip). */
   demo: 'Demo',
 
+  /** Globaler Hinweis, solange der Admin-Modus Werte simuliert (`state.sim.active`) oder die App offline spielt. */
+  demoMode: 'Demo-Modus aktiv',
+
+  admin: {
+    title: 'Admin-Modus',
+    panelTitle: 'Admin',
+  },
+
   nav: {
     monitoring: 'Monitoring',
     regulation: 'Regulation',
@@ -60,6 +68,8 @@ export const LABELS = {
     controlButton: 'Gießschwelle anpassen',
     /** Reiner Messwert, immer echt (kein Demo-Chip). */
     chip: null,
+    /** Statt der Zahl, wenn `moistureValid` false ist (v1.2, simulierter Sensor-Ausfall). */
+    sensorOffline: 'Sensor offline',
   },
 
   /** Figma „Temperatur“ -> Lite „Gerätetemperatur“ (Chip-Temperatur, nur Demo). */

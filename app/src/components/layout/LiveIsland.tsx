@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Droplet, TriangleAlert } from 'lucide-react'
+import { Droplet, FlaskConical, TriangleAlert } from 'lucide-react'
+import { Link } from 'react-router'
 import { useDeviceState } from '../../hooks/useDeviceState'
 import { formatDays, formatLiters, formatPercent, formatTemp } from '../../lib/format'
 import { healthStatus, liveState, tankDaysLeft, TANK_EMPTY_ML, type LiveState } from '../../lib/health'
 import { LABELS } from '../../lib/labels'
 import { cn } from '../../lib/cn'
+import { useDemoOffline } from '../../lib/demoOffline'
 
 /** Nach so vielen Millisekunden klappt die große Insel von selbst zurück (Spec 2.7). */
 const AUTO_CLOSE_MS = 4000
@@ -47,7 +49,9 @@ const HEALTH_LABELS = {
  * Werte kommen aus dem Gerätezustand, solange noch keiner da ist, zeigt sie „– %“.
  */
 export default function LiveIsland({ state: forced }: LiveIslandProps) {
-  const { state: device } = useDeviceState()
+  const { state: device, simActive } = useDeviceState()
+  const demoOffline = useDemoOffline() !== null
+  const demoMode = simActive || demoOffline
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -84,7 +88,10 @@ export default function LiveIsland({ state: forced }: LiveIslandProps) {
             stats: [
               ['Health', healthText],
               ['Wasser', tankMl < TANK_EMPTY_ML ? 'leer' : formatLiters(tankMl)],
-              [LABELS.moisture.title, device ? formatPercent(device.moisturePct) : '– %'],
+              [
+                LABELS.moisture.title,
+                !device ? '– %' : device.moistureValid === false ? 'offline' : formatPercent(device.moisturePct),
+              ],
             ],
           }
         : {
@@ -153,6 +160,17 @@ export default function LiveIsland({ state: forced }: LiveIslandProps) {
           </span>
         </span>
       </button>
+
+      {/* Admin-Modus: Werte simuliert oder App spielt offline. Tippen öffnet das Admin-Panel. */}
+      {demoMode && !open && (
+        <Link
+          to="/admin/panel"
+          className="pointer-events-auto mx-auto mt-[3px] flex h-[22px] w-fit items-center gap-[5px] rounded-chip bg-mint px-[10px] text-[12px] font-bold text-primary no-underline shadow-sm"
+        >
+          <FlaskConical size={13} strokeWidth={2.2} aria-hidden="true" />
+          {LABELS.demoMode}
+        </Link>
+      )}
     </div>
   )
 }
