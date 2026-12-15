@@ -125,7 +125,7 @@ Body: teilweise `settings`-Struktur. Nur die genannten Schlüssel werden geände
 
 Setzt die Uhrzeit des Geräts. Der Topf hat keine Uhr und im Hotspot kein Internet; die App sendet deshalb die Handy-Uhrzeit.
 
-Body: `{ "epochMs": 1765800000000, "utcOffsetMin": 60 }`
+Body: `{ "epochMs": 1797336000000, "utcOffsetMin": 60 }`
 
 | Feld | Typ | Bedeutung |
 | --- | --- | --- |

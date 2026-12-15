@@ -1,6 +1,7 @@
 #include "api.h"
 #include "config.h"
 #include "hardware.h"
+#include "logic.h"
 
 // ---------- minimale JSON-Hilfen (ohne externe Bibliothek) ----------
 // Sucht "key" als Objektschlüssel und liefert einen Zeiger auf den Beginn des Wertes
@@ -34,14 +35,14 @@ static String jsonObjectAt(const char *p) {
 }
 
 // Zahl (nur Dezimalschreibweise) ab p. Gibt false zurück, wenn dort keine Zahl steht.
-static bool jsonNumberAt(const char *p, double *out) {
+static bool jsonNumberAt(const char *p, double *out, double maxAbs = 1e6) {
   if (!p || !(*p == '-' || (*p >= '0' && *p <= '9'))) return false;
   if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) return false;   // kein Hex
   char *ende = nullptr;
   double v = strtod(p, &ende);
   if (ende == p || !isfinite(v)) return false;
-  if (v > 1e6) v = 1e6;     // vor dem Runden begrenzen, damit kein int-Überlauf entsteht
-  if (v < -1e6) v = -1e6;
+  if (v > maxAbs) v = maxAbs;     // vor dem Runden begrenzen, damit kein int-Überlauf entsteht
+  if (v < -maxAbs) v = -maxAbs;
   *out = v;
   return true;
 }
@@ -93,9 +94,10 @@ static String settingJson(const Setting &s) {
 
 static String stateJson() {
   Settings st = hwGetSettings();
+  LightPlan lp = hwGetLight();
   char buf[96];
   String j;
-  j.reserve(480);
+  j.reserve(900);
   j += "{\"fw\":\"" FW_VERSION "\"";
   j += ",\"uptimeS\":" + String(millis() / 1000);
   j += ",\"moisturePct\":" + String(hwMoisturePct());
@@ -104,12 +106,28 @@ static String stateJson() {
   j += buf;
   snprintf(buf, sizeof buf, ",\"tankCapacityMl\":%.0f", TANK_ML);
   j += buf;
+  snprintf(buf, sizeof buf, ",\"portionMl\":%.0f", PORTION_ML);
+  j += buf;
   j += ",\"tankPct\":" + String(hwTankPct());
   snprintf(buf, sizeof buf, ",\"tempC\":%.1f", hwChipTempC());
   j += buf;
   j += ",\"tempSource\":\"chip\"";
   j += ",\"health\":" + String(hwHealth());
   j += String(",\"pumpOn\":") + (hwPumpOn() ? "true" : "false");
+  j += ",\"pumpRemainingS\":" + String(hwPumpRemainingS());
+  j += ",\"waterLockS\":" + String(hwWaterLockS());
+  int agoMin, ml;
+  if (hwLastWatering(&agoMin, &ml)) {
+    j += ",\"lastWateredAgoMin\":" + String(agoMin) + ",\"lastWateredMl\":" + String(ml);
+  } else {
+    j += ",\"lastWateredAgoMin\":null,\"lastWateredMl\":null";
+  }
+  int lokal = hwLocalMinutes();
+  j += String(",\"timeSet\":") + (hwTimeSet() ? "true" : "false");
+  j += ",\"localMinutes\":" + (lokal >= 0 ? String(lokal) : String("null"));
+  j += String(",\"light\":{\"enabled\":") + (lp.enabled ? "true" : "false");
+  j += ",\"fromMin\":" + String(lp.fromMin) + ",\"toMin\":" + String(lp.toMin);
+  j += String(",\"on\":") + (hwLightOn() ? "true" : "false") + "}";
   j += ",\"settings\":{\"rimlight\":" + settingJson(st.rimlight);
   j += ",\"moisture\":" + settingJson(st.moisture);
   j += ",\"temperature\":" + settingJson(st.temperature) + "}}";
@@ -123,6 +141,14 @@ static bool methodOk(WebServer &server, HTTPMethod erlaubt) {
   return true;
 }
 
+// Liest den Body. Größer als MAX_BODY_BYTES -> 413 (false). Der WebServer hat den Body zu diesem Zeitpunkt
+// schon eingelesen (begrenzt durch RAM und 5 s Wartezeit); das Limit schützt die Auswertung und das Protokoll.
+static bool readBody(WebServer &server, String &body) {
+  body = server.arg("plain");
+  if (body.length() > MAX_BODY_BYTES) { sendError(server, 413, "Body zu groß (höchstens 512 Bytes)"); return false; }
+  return true;
+}
+
 // ---------- Handler (Vertrag: docs/api.md) ----------
 static void handleState(WebServer &server) {
   if (!methodOk(server, HTTP_GET)) return;
@@ -131,7 +157,8 @@ static void handleState(WebServer &server) {
 
 static void handleSettings(WebServer &server) {
   if (!methodOk(server, HTTP_POST)) return;
-  String body = server.arg("plain");
+  String body;
+  if (!readBody(server, body)) return;
   if (!jsonLooksLikeObject(body)) { sendError(server, 400, "Ungültiger oder fehlender JSON-Body"); return; }
   Settings s = hwGetSettings();   // Arbeitskopie: bei Fehler wird nichts übernommen
   if (!parseSetting(body.c_str(), "rimlight", s.rimlight) ||
@@ -144,18 +171,99 @@ static void handleSettings(WebServer &server) {
   sendJson(server, 200, stateJson());
 }
 
-static void handleWater(WebServer &server) {
+static void handleTime(WebServer &server) {
   if (!methodOk(server, HTTP_POST)) return;
-  String body = server.arg("plain");
-  double sek;
-  if (!jsonLooksLikeObject(body) || !jsonNumberAt(jsonFindValue(body.c_str(), "seconds"), &sek) || sek <= 0) {
-    sendError(server, 400, "seconds muss eine Zahl größer 0 sein");
+  String body;
+  if (!readBody(server, body)) return;
+  double epochMs, offset;
+  if (!jsonLooksLikeObject(body) || !jsonNumberAt(jsonFindValue(body.c_str(), "epochMs"), &epochMs, 1e15) ||
+      !jsonNumberAt(jsonFindValue(body.c_str(), "utcOffsetMin"), &offset)) {
+    sendError(server, 400, "epochMs und utcOffsetMin müssen Zahlen sein");
     return;
   }
-  unsigned long n = (unsigned long)ceil(sek);
-  if (n > 10) n = 10;   // zusätzlich hartes Limit in hwPumpStart()
-  if (hwPumpStart(n, nullptr) == PUMP_TANK_EMPTY) { sendError(server, 409, "Tank ist leer"); return; }
-  sendJson(server, 200, "{\"ok\":true,\"pumpOn\":true}");
+  if (!logic::epochMsValid(epochMs)) { sendError(server, 400, "epochMs liegt außerhalb 2020–2100"); return; }
+  if (!hwSetTime(epochMs, logic::clampUtcOffset(offset))) { sendError(server, 500, "Uhrzeit konnte nicht gesetzt werden"); return; }
+  sendJson(server, 200, stateJson());
+}
+
+static void handleLight(WebServer &server) {
+  if (!methodOk(server, HTTP_POST)) return;
+  String body;
+  if (!readBody(server, body)) return;
+  if (!jsonLooksLikeObject(body)) { sendError(server, 400, "Ungültiger oder fehlender JSON-Body"); return; }
+  LightPlan lp = hwGetLight();   // Arbeitskopie: bei Fehler wird nichts übernommen
+  double num;
+  bool b;
+  const char *p = jsonFindValue(body.c_str(), "enabled");
+  if (p) { if (!jsonBoolAt(p, &b)) { sendError(server, 400, "enabled muss true oder false sein"); return; } lp.enabled = b; }
+  p = jsonFindValue(body.c_str(), "fromMin");
+  if (p) { if (!jsonNumberAt(p, &num, 1e9)) { sendError(server, 400, "fromMin muss eine Zahl sein"); return; } lp.fromMin = logic::clampMinute(num); }
+  p = jsonFindValue(body.c_str(), "toMin");
+  if (p) { if (!jsonNumberAt(p, &num, 1e9)) { sendError(server, 400, "toMin muss eine Zahl sein"); return; } lp.toMin = logic::clampMinute(num); }
+  hwSetLight(lp);
+  sendJson(server, 200, stateJson());
+}
+
+static void handleHistory(WebServer &server) {
+  if (!methodOk(server, HTTP_GET)) return;
+  String j;
+  j.reserve(400);
+  j += "{\"intervalS\":" + String(HISTORY_INTERVAL_MS / 1000);
+  long ago = hwHistorySampleAgoS();
+  j += ",\"sampleAgoS\":" + (ago >= 0 ? String(ago) : String("null"));
+  j += ",\"moisture\":[";
+  for (int i = 0; i < hwHistoryCount(); i++) { if (i) j += ","; j += String(hwHistoryMoisture(i)); }
+  j += "],\"waterings\":[";
+  static const char *quellen[] = { "app", "button", "auto" };
+  for (int i = 0; i < hwWateringCount(); i++) {
+    WateringEntry e = hwWatering(i);
+    if (i) j += ",";
+    j += "{\"agoMin\":" + String((millis() - e.endMs) / 60000UL) + ",\"ml\":" + String(e.ml) +
+         ",\"source\":\"" + quellen[e.source > 2 ? 0 : e.source] + "\"}";
+  }
+  j += "]}";
+  sendJson(server, 200, j);
+}
+
+static void handleWater(WebServer &server) {
+  if (!methodOk(server, HTTP_POST)) return;
+  String body;
+  if (!readBody(server, body)) return;
+  // v1.1: Body optional, ohne seconds eine Portion (PORTION_ML / ML_PER_SECOND). seconds (v1) bleibt gültig, max. 10 s.
+  unsigned long ms = hwPortionMs();
+  body.trim();
+  if (body.length() > 0) {
+    if (!jsonLooksLikeObject(body)) { sendError(server, 400, "Ungültiger JSON-Body"); return; }
+    const char *p = jsonFindValue(body.c_str(), "seconds");
+    if (p) {
+      double sek;
+      if (!jsonNumberAt(p, &sek) || sek <= 0) { sendError(server, 400, "seconds muss eine Zahl größer 0 sein"); return; }
+      if (sek > 10) sek = 10;   // zusätzlich hartes Limit in hwPumpStart()
+      ms = (unsigned long)ceil(sek) * 1000UL;
+    }
+  }
+  unsigned long effektiv = 0;
+  switch (hwPumpStart(ms, SRC_APP, &effektiv)) {
+    case PUMP_OK: {
+      char buf[96];
+      snprintf(buf, sizeof buf, "{\"ok\":true,\"pumpOn\":true,\"seconds\":%.1f,\"ml\":%.0f}",
+               effektiv / 1000.0f, effektiv / 1000.0f * ML_PER_SECOND);
+      sendJson(server, 200, buf);
+      break;
+    }
+    case PUMP_RUNNING:   // läuft schon: nicht verlängern, idempotent beantworten
+      sendJson(server, 200, "{\"ok\":true,\"pumpOn\":true}");
+      break;
+    case PUMP_LOCKED: {
+      unsigned long warten = hwWaterLockS();
+      if (warten == 0) warten = 1;
+      server.sendHeader("Retry-After", String(warten));
+      sendJson(server, 429, String("{\"ok\":false,\"error\":\"Bitte kurz warten\",\"retryAfterS\":") + warten + "}");
+      break;
+    }
+    default:
+      sendError(server, 409, "Tank ist leer");
+  }
 }
 
 static void handleWaterStop(WebServer &server) {
@@ -174,6 +282,9 @@ void apiRegister(WebServer &server) {
   // HTTP_ANY, damit falsche Methoden mit 405 (statt 404) beantwortet werden
   server.on("/api/state", HTTP_ANY, [&server]() { handleState(server); });
   server.on("/api/settings", HTTP_ANY, [&server]() { handleSettings(server); });
+  server.on("/api/time", HTTP_ANY, [&server]() { handleTime(server); });
+  server.on("/api/light", HTTP_ANY, [&server]() { handleLight(server); });
+  server.on("/api/history", HTTP_ANY, [&server]() { handleHistory(server); });
   server.on("/api/water", HTTP_ANY, [&server]() { handleWater(server); });
   server.on("/api/water/stop", HTTP_ANY, [&server]() { handleWaterStop(server); });
   server.on("/api/tank/refill", HTTP_ANY, [&server]() { handleRefill(server); });
